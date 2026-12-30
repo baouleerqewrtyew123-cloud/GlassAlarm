@@ -1,0 +1,1 @@
+# GlassAlarm keeps minification disabled in release builds.
