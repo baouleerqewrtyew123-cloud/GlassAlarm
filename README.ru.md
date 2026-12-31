@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/СКАЧАТЬ-APK%202.3.1-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 2.3.1"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/СКАЧАТЬ-APK%202.4.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 2.4.0"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml/badge.svg" alt="Сборка APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.1.21-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.1.21">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-2.3.1-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 2.3.1">
+  <img src="https://img.shields.io/badge/VERSION-2.4.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 2.4.0">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="Лицензия GPL-3.0-or-later">
 </p>
 
@@ -23,7 +23,7 @@
   <img src="assets/divider.svg" width="100%" alt="">
 </div>
 
-**GlassAlarm** — бесплатный локальный будильник для Android на **Kotlin + Jetpack Compose**: миссии пробуждения, свой ИИ-ключ, свои MP3-рингтоны, полноэкранный фон будильника, быстрый будильник с накоплением времени, аварийный пропуск на 15 нажатий, музыка для сна с картинками и таймером и два полноценных стиля — **«По умолчанию»** и **Liquid Glass**.
+**GlassAlarm** — бесплатный локальный будильник для Android на **Kotlin + Jetpack Compose**: миссии пробуждения, свой ИИ-ключ, свои MP3-рингтоны, полноэкранный фон будильника, быстрый будильник с накоплением времени, аварийный пропуск на 15 нажатий, музыка для сна с картинками и таймером и три полноценных стиля — **«По умолчанию»**, **Liquid Glass** и **Frosted Glass**.
 
 - Без аккаунтов, рекламы, Pro-подписки, аналитики, облака и политик конфиденциальности — **всё бесплатно и остаётся на устройстве**.
 - Русский и английский языки, переключаются прямо на экране приветствия.
@@ -35,7 +35,7 @@
 
 ## 📥 Скачать
 
-Готовый APK: [**Releases → `GlassAlarm-2.3.1.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (версия 2.3.1, versionCode 7, ~40 МБ, Android 8.0+). Разрешите установку из неизвестных источников и откройте файл.
+Готовый APK: [**Releases → `GlassAlarm-2.4.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (версия 2.4.0, versionCode 8, ~40 МБ, Android 8.0+). Разрешите установку из неизвестных источников и откройте файл.
 
 > Релизный APK подписан ключом проекта из GitHub Secrets (v2-подпись); рядом лежат debug APK и `SHA256SUMS.txt`.
 
@@ -111,7 +111,8 @@
 
 - **Фон приложения** — своя картинка позади вкладок, настроек, меню и экрана приветствия. Обрезается на весь экран и затемняется для читаемости. На экране звонка **не используется**.
 - **Фон будильника** — отдельная картинка для каждого будильника, показывается только во время его звонка.
-- **Два стиля** — «По умолчанию» (глубокие тёмные карточки, малиновый акцент) и Liquid Glass (полупрозрачное стекло, анимированные сферы, блики).
+- **Три стиля** — «По умолчанию» (глубокие тёмные карточки, малиновый акцент), Liquid Glass (тёмное полупрозрачное стекло, светящиеся сферы, тонкие блики) и Frosted Glass (молочные светлые панели, воздушная глубина); у всех — регулируемая плотность стекла, палитры, шрифты и фоны.
+- **Замок откладывания** — после «Отложить» тумблер будильника, редактор и удаление заблокированы до следующего звонка: отложенный будильник нельзя выключить, разблокировав телефон и открыв приложение.
 - **Десять палитр** — Glass Dark, Crimson, Blue, Violet, Emerald, Orange, Solar, Teal, Rose, Minimal.
 - **Шрифты** — системный, с засечками, моно или свой `.ttf` / `.otf` с устройства.
 - **Размер текста** — ползунок 85–120 %.

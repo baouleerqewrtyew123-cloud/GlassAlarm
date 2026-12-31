@@ -1,13 +1,22 @@
 package com.glassalarm.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,22 +41,28 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glassalarm.app.R
 import com.glassalarm.app.data.AppSettings
 import com.glassalarm.app.data.StyleMode
+import com.glassalarm.app.ui.theme.LocalGlassColors
 
 @Composable
 fun WelcomeScreen(
@@ -56,7 +71,12 @@ fun WelcomeScreen(
     onStyleSelected: (StyleMode) -> Unit,
     onContinue: () -> Unit,
 ) {
-    val c = com.glassalarm.app.ui.theme.LocalGlassColors.current
+    val c = LocalGlassColors.current
+    val intro = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        intro.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 180f))
+    }
+
     GlassBackground {
         Column(
             modifier = Modifier
@@ -71,67 +91,89 @@ fun WelcomeScreen(
             GlassBadge(text = stringResource(R.string.welcome_badge))
             Spacer(Modifier.height(20.dp))
 
-            // Glass emblem
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(94.dp)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                c.accent.copy(alpha = 0.95f),
-                                c.accentSecondary.copy(alpha = 0.85f),
-                            ),
-                        ),
-                    )
-                    .border(1.5.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(30.dp)),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val v = intro.value
+                        alpha = v.coerceIn(0f, 1f)
+                        translationY = (1f - v) * 28.dp.toPx()
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Alarm,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(46.dp),
-                )
+                // Glass emblem
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.28f)),
+                        .size(92.dp)
+                        .graphicsLayer {
+                            val v = intro.value
+                            val s = 0.88f + 0.12f * v
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    c.accent.copy(alpha = 0.95f),
+                                    c.accentSecondary.copy(alpha = 0.85f),
+                                ),
+                            ),
+                        )
+                        .border(
+                            width = 0.9.dp,
+                            color = c.specular.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(30.dp),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.Alarm,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(12.dp),
+                        modifier = Modifier.size(44.dp),
                     )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(11.dp)
+                            .size(19.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.26f))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(18.dp))
 
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 5.sp),
-                color = c.accentSecondary,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.welcome_title),
-                style = MaterialTheme.typography.displaySmall,
-                color = c.textPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.welcome_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            )
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 5.sp),
+                    color = c.accentSecondary,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.welcome_title),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = c.textPrimary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.welcome_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
             Spacer(Modifier.height(24.dp))
 
             SectionLabel(
@@ -153,21 +195,52 @@ fun WelcomeScreen(
                 text = stringResource(R.string.welcome_style),
                 modifier = Modifier.fillMaxWidth(),
             )
-            StyleChoiceCard(
-                title = stringResource(R.string.style_default),
-                description = stringResource(R.string.style_default_desc),
-                selected = settings.style == StyleMode.DEFAULT,
-                onClick = { onStyleSelected(StyleMode.DEFAULT) },
-                preview = { DefaultStylePreview(Modifier.fillMaxSize()) },
-            )
-            Spacer(Modifier.height(12.dp))
-            StyleChoiceCard(
-                title = stringResource(R.string.style_glass),
-                description = stringResource(R.string.style_glass_desc),
-                selected = settings.style == StyleMode.LIQUID_GLASS,
-                onClick = { onStyleSelected(StyleMode.LIQUID_GLASS) },
-                preview = { LiquidGlassPreview(Modifier.fillMaxSize()) },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                StyleTile(
+                    title = stringResource(R.string.style_default),
+                    selected = settings.style == StyleMode.DEFAULT,
+                    onClick = { onStyleSelected(StyleMode.DEFAULT) },
+                    modifier = Modifier.weight(1f),
+                ) { DefaultStylePreview(Modifier.fillMaxSize()) }
+                StyleTile(
+                    title = stringResource(R.string.style_glass),
+                    selected = settings.style == StyleMode.LIQUID_GLASS,
+                    onClick = { onStyleSelected(StyleMode.LIQUID_GLASS) },
+                    modifier = Modifier.weight(1f),
+                ) { LiquidGlassPreview(Modifier.fillMaxSize()) }
+                StyleTile(
+                    title = stringResource(R.string.style_frosted),
+                    selected = settings.style == StyleMode.FROSTED_GLASS,
+                    onClick = { onStyleSelected(StyleMode.FROSTED_GLASS) },
+                    modifier = Modifier.weight(1f),
+                ) { FrostedGlassPreview(Modifier.fillMaxSize()) }
+            }
+            Spacer(Modifier.height(10.dp))
+            AnimatedContent(
+                targetState = settings.style,
+                transitionSpec = {
+                    fadeIn(tween(220)) togetherWith fadeOut(tween(140))
+                },
+                label = "styleDescription",
+            ) { style ->
+                Text(
+                    text = stringResource(
+                        when (style) {
+                            StyleMode.DEFAULT -> R.string.style_default_desc
+                            StyleMode.LIQUID_GLASS -> R.string.style_glass_desc
+                            StyleMode.FROSTED_GLASS -> R.string.style_frosted_desc
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                )
+            }
             Spacer(Modifier.height(22.dp))
 
             FeatureRow(
@@ -203,13 +276,13 @@ fun WelcomeScreen(
 
 @Composable
 private fun GlassBadge(text: String) {
-    val c = com.glassalarm.app.ui.theme.LocalGlassColors.current
+    val c = LocalGlassColors.current
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(c.surface)
-            .border(1.dp, c.cardBorder, RoundedCornerShape(50))
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .border(0.8.dp, c.cardBorder, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Text(
             text = text,
@@ -220,68 +293,76 @@ private fun GlassBadge(text: String) {
 }
 
 @Composable
-private fun StyleChoiceCard(
+private fun StyleTile(
     title: String,
-    description: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     preview: @Composable () -> Unit,
 ) {
-    val c = com.glassalarm.app.ui.theme.LocalGlassColors.current
-    val shape = RoundedCornerShape(26.dp)
-    var modifier = Modifier.fillMaxWidth()
-    if (selected) {
-        modifier = modifier.border(2.dp, c.accent.copy(alpha = 0.95f), shape)
-    }
-    GlassCard(
-        modifier = modifier,
-        shape = shape,
-        padding = PaddingValues(12.dp),
-        onClick = onClick,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .width(112.dp)
-                    .height(82.dp)
-                    .clip(RoundedCornerShape(18.dp)),
-            ) {
-                preview()
+    val c = LocalGlassColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberPressScale(interaction)
+    val tileScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.965f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+        label = "styleTileScale",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) c.accent else c.cardBorder,
+        animationSpec = tween(220),
+        label = "styleTileBorder",
+    )
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = tileScale * press
+                scaleY = tileScale * press
             }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = c.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(c.accent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = c.onAccent,
-                                modifier = Modifier.size(15.dp),
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.textSecondary,
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (selected) c.accent.copy(alpha = 0.10f) else c.surface)
+            .border(if (selected) 1.4.dp else 0.8.dp, borderColor, RoundedCornerShape(22.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .clip(RoundedCornerShape(16.dp)),
+        ) {
+            preview()
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) c.textPrimary else c.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (selected) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = c.accent,
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
+        Spacer(Modifier.height(3.dp))
     }
 }
 
@@ -292,7 +373,7 @@ private fun FeatureRow(
     title: String,
     description: String,
 ) {
-    val c = com.glassalarm.app.ui.theme.LocalGlassColors.current
+    val c = LocalGlassColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
@@ -300,10 +381,10 @@ private fun FeatureRow(
         IconBubble(
             icon = icon,
             tint = tint,
-            background = tint.copy(alpha = 0.14f),
-            size = 40.dp,
-            iconSize = 20.dp,
-            shape = RoundedCornerShape(13.dp),
+            background = tint.copy(alpha = 0.12f),
+            size = 38.dp,
+            iconSize = 19.dp,
+            shape = RoundedCornerShape(12.dp),
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -334,14 +415,14 @@ private fun DefaultStylePreview(modifier: Modifier = Modifier) {
                     text = "07:00",
                     color = Color(0xFFF5F5F7),
                     fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 18.sp,
                 )
                 Spacer(Modifier.weight(1f))
                 Box(
                     modifier = Modifier
-                        .width(26.dp)
-                        .height(14.dp)
+                        .width(24.dp)
+                        .height(13.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Color(0xFFFF3B5C)),
                 )
@@ -350,7 +431,7 @@ private fun DefaultStylePreview(modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.72f)
-                    .height(4.dp)
+                    .height(3.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.16f)),
             )
@@ -358,7 +439,7 @@ private fun DefaultStylePreview(modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.5f)
-                    .height(4.dp)
+                    .height(3.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.10f)),
             )
@@ -368,8 +449,8 @@ private fun DefaultStylePreview(modifier: Modifier = Modifier) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(5.dp))
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(4.dp))
                             .background(
                                 if (i == 0) Color(0xFFFF3B5C).copy(alpha = 0.9f)
                                 else Color.White.copy(alpha = 0.10f),
@@ -418,7 +499,7 @@ private fun LiquidGlassPreview(modifier: Modifier = Modifier) {
                 .padding(9.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = 0.12f))
-                .border(1.dp, Color.White.copy(alpha = 0.36f), RoundedCornerShape(12.dp))
+                .border(0.8.dp, Color.White.copy(alpha = 0.36f), RoundedCornerShape(12.dp))
                 .padding(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -426,13 +507,13 @@ private fun LiquidGlassPreview(modifier: Modifier = Modifier) {
                     text = "07:00",
                     color = Color.White,
                     fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 17.sp,
                 )
                 Spacer(Modifier.weight(1f))
                 Box(
                     modifier = Modifier
-                        .size(16.dp)
+                        .size(14.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF7DD3FC).copy(alpha = 0.75f)),
                 )
@@ -443,9 +524,81 @@ private fun LiquidGlassPreview(modifier: Modifier = Modifier) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(10.dp)
+                            .height(9.dp)
                             .clip(RoundedCornerShape(50))
                             .background(Color.White.copy(alpha = 0.22f + 0.08f * i)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FrostedGlassPreview(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(
+            Brush.linearGradient(
+                listOf(Color(0xFFF6F8FE), Color(0xFFD7E2F5)),
+            ),
+        ),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val c1 = Offset(size.width * 0.85f, size.height * 0.1f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x99BFD3FF), Color.Transparent),
+                    center = c1,
+                    radius = size.width * 0.55f,
+                ),
+                radius = size.width * 0.55f,
+                center = c1,
+            )
+            val c2 = Offset(size.width * 0.1f, size.height * 0.95f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x88D9C6FF), Color.Transparent),
+                    center = c2,
+                    radius = size.width * 0.5f,
+                ),
+                radius = size.width * 0.5f,
+                center = c2,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(9.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color.White.copy(alpha = 0.62f))
+                .border(0.8.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(13.dp))
+                .padding(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "07:00",
+                    color = Color(0xFF0F1320),
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 17.sp,
+                )
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF3B82F6).copy(alpha = 0.85f)),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) { i ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(9.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF0F1320).copy(alpha = 0.07f + 0.04f * i)),
                     )
                 }
             }

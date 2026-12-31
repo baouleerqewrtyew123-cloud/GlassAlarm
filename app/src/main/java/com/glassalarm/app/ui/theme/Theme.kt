@@ -1,17 +1,16 @@
 package com.glassalarm.app.ui.theme
 
 import android.graphics.Typeface
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -22,8 +21,16 @@ import com.glassalarm.app.data.PaletteId
 import com.glassalarm.app.data.StyleMode
 import java.io.File
 
+/**
+ * Design tokens for all three looks:
+ *  - DEFAULT       – deep dark surfaces, classic.
+ *  - LIQUID_GLASS  – dark translucent glass with luminous colour orbs and hairline specular rims.
+ *  - FROSTED_GLASS – light milky frosted panels over a soft pastel backdrop.
+ */
 data class GlassColors(
     val isGlass: Boolean,
+    val isFrosted: Boolean,
+    val isLight: Boolean,
     val bgTop: Color,
     val bgBottom: Color,
     val cardTop: Color,
@@ -49,6 +56,16 @@ data class GlassColors(
     val danger: Color,
     val navBackground: Color,
     val navSelected: Color,
+    /** Opaque-ish container for bottom sheets. */
+    val sheet: Color,
+    /** Opaque-ish container for dialogs and popup menus. */
+    val dialog: Color,
+    /** Scrim colour laid over the user background image. */
+    val scrim: Color,
+    /** Highlight colour for hairlines and specular edges. */
+    val specular: Color,
+    /** Colour used for soft elevation shadows. */
+    val shadow: Color,
 )
 
 val LocalGlassColors = staticCompositionLocalOf<GlassColors> { error("GlassAlarmTheme missing") }
@@ -61,38 +78,83 @@ private data class PaletteDef(
     val secondary: Color,
     val glow: Color,
     val onAccent: Color,
+    val lightPrimary: Color,
+    val lightSecondary: Color,
+    val lightGlow: Color,
 )
 
 private fun paletteDef(id: PaletteId): PaletteDef = when (id) {
-    PaletteId.GLASS_DARK -> PaletteDef(Color(0xFFA5B4FF), Color(0xFF7DD3FC), Color(0xFF5B6CFF), Color(0xFF0A0A1A))
-    PaletteId.CRIMSON -> PaletteDef(Color(0xFFFF3B5C), Color(0xFFFF8A9A), Color(0xFFE11D48), Color(0xFFFFFFFF))
-    PaletteId.BLUE -> PaletteDef(Color(0xFF3B9EFF), Color(0xFF7DD3FC), Color(0xFF2563EB), Color(0xFF06101F))
-    PaletteId.VIOLET -> PaletteDef(Color(0xFFA78BFA), Color(0xFFE0C3FC), Color(0xFF7C3AED), Color(0xFF120A24))
-    PaletteId.EMERALD -> PaletteDef(Color(0xFF34D399), Color(0xFFA7F3D0), Color(0xFF059669), Color(0xFF04150E))
-    PaletteId.ORANGE -> PaletteDef(Color(0xFFFB923C), Color(0xFFFDBA74), Color(0xFFEA580C), Color(0xFF1D0B02))
-    PaletteId.SOLAR -> PaletteDef(Color(0xFFFACC15), Color(0xFFFDE68A), Color(0xFFD97706), Color(0xFF1A1400))
-    PaletteId.TEAL -> PaletteDef(Color(0xFF2DD4BF), Color(0xFF99F6E4), Color(0xFF0D9488), Color(0xFF031A17))
-    PaletteId.ROSE -> PaletteDef(Color(0xFFF472B6), Color(0xFFFBCFE8), Color(0xFFDB2777), Color(0xFF250617))
-    PaletteId.MINIMAL -> PaletteDef(Color(0xFFE5E7EB), Color(0xFFFFFFFF), Color(0xFF9CA3AF), Color(0xFF0B0B0F))
+    PaletteId.GLASS_DARK -> PaletteDef(
+        Color(0xFFA5B4FF), Color(0xFF7DD3FC), Color(0xFF5B6CFF), Color(0xFF0A0A1A),
+        Color(0xFF4F5BD5), Color(0xFF3B82F6), Color(0xFF6366F1),
+    )
+    PaletteId.CRIMSON -> PaletteDef(
+        Color(0xFFFF3B5C), Color(0xFFFF8A9A), Color(0xFFE11D48), Color(0xFFFFFFFF),
+        Color(0xFFE11D48), Color(0xFFFB7185), Color(0xFFF43F5E),
+    )
+    PaletteId.BLUE -> PaletteDef(
+        Color(0xFF3B9EFF), Color(0xFF7DD3FC), Color(0xFF2563EB), Color(0xFF06101F),
+        Color(0xFF2563EB), Color(0xFF0EA5E9), Color(0xFF3B82F6),
+    )
+    PaletteId.VIOLET -> PaletteDef(
+        Color(0xFFA78BFA), Color(0xFFE0C3FC), Color(0xFF7C3AED), Color(0xFF120A24),
+        Color(0xFF7C3AED), Color(0xFFA855F7), Color(0xFF8B5CF6),
+    )
+    PaletteId.EMERALD -> PaletteDef(
+        Color(0xFF34D399), Color(0xFFA7F3D0), Color(0xFF059669), Color(0xFF04150E),
+        Color(0xFF059669), Color(0xFF10B981), Color(0xFF10B981),
+    )
+    PaletteId.ORANGE -> PaletteDef(
+        Color(0xFFFB923C), Color(0xFFFDBA74), Color(0xFFEA580C), Color(0xFF1D0B02),
+        Color(0xFFEA580C), Color(0xFFF97316), Color(0xFFFB923C),
+    )
+    PaletteId.SOLAR -> PaletteDef(
+        Color(0xFFFACC15), Color(0xFFFDE68A), Color(0xFFD97706), Color(0xFF1A1400),
+        Color(0xFFD97706), Color(0xFFEAB308), Color(0xFFF59E0B),
+    )
+    PaletteId.TEAL -> PaletteDef(
+        Color(0xFF2DD4BF), Color(0xFF99F6E4), Color(0xFF0D9488), Color(0xFF031A17),
+        Color(0xFF0D9488), Color(0xFF14B8A6), Color(0xFF14B8A6),
+    )
+    PaletteId.ROSE -> PaletteDef(
+        Color(0xFFF472B6), Color(0xFFFBCFE8), Color(0xFFDB2777), Color(0xFF250617),
+        Color(0xFFDB2777), Color(0xFFEC4899), Color(0xFFF472B6),
+    )
+    PaletteId.MINIMAL -> PaletteDef(
+        Color(0xFFE5E7EB), Color(0xFFFFFFFF), Color(0xFF9CA3AF), Color(0xFF0B0B0F),
+        Color(0xFF4B5563), Color(0xFF6B7280), Color(0xFF9CA3AF),
+    )
 }
 
-fun palettePreview(id: PaletteId): Pair<Color, Color> {
+fun palettePreview(id: PaletteId, style: StyleMode = StyleMode.LIQUID_GLASS): Pair<Color, Color> {
     val p = paletteDef(id)
-    return p.primary to p.secondary
+    return if (style == StyleMode.FROSTED_GLASS) {
+        p.lightPrimary to p.lightSecondary
+    } else {
+        p.primary to p.secondary
+    }
 }
 
-fun buildGlassColors(style: StyleMode, palette: PaletteId): GlassColors {
+fun buildGlassColors(
+    style: StyleMode,
+    palette: PaletteId,
+    glassDepth: Float = 0.5f,
+): GlassColors {
     val p = paletteDef(palette)
-    return if (style == StyleMode.LIQUID_GLASS) {
-        GlassColors(
+    // 0 -> 0.55x density, 0.5 -> 1x, 1 -> 1.45x
+    val depth = (0.55f + glassDepth.coerceIn(0f, 1f) * 0.9f)
+    return when (style) {
+        StyleMode.LIQUID_GLASS -> GlassColors(
             isGlass = true,
-            bgTop = Color(0xFF080B18),
-            bgBottom = Color(0xFF05060D),
-            cardTop = Color(0xFFB9CAFF).copy(alpha = 0.118f),
-            cardBottom = Color(0xFF9FB4FF).copy(alpha = 0.045f),
-            cardBorderStrong = Color.White.copy(alpha = 0.36f),
-            cardBorder = Color.White.copy(alpha = 0.15f),
-            cardBorderSoft = Color.White.copy(alpha = 0.04f),
+            isFrosted = false,
+            isLight = false,
+            bgTop = Color(0xFF070A16),
+            bgBottom = Color(0xFF04050B),
+            cardTop = Color(0xFFB9CAFF).copy(alpha = 0.105f * depth),
+            cardBottom = Color(0xFF9FB4FF).copy(alpha = 0.038f * depth),
+            cardBorderStrong = Color.White.copy(alpha = 0.34f),
+            cardBorder = Color.White.copy(alpha = 0.13f),
+            cardBorderSoft = Color.White.copy(alpha = 0.035f),
             textPrimary = Color(0xFFF8FAFF),
             textSecondary = Color(0xFFC6D0E8),
             textTertiary = Color(0xFF8D99B8),
@@ -102,63 +164,110 @@ fun buildGlassColors(style: StyleMode, palette: PaletteId): GlassColors {
             glowB = p.secondary,
             glowC = p.primary,
             onAccent = p.onAccent,
-            surface = Color.White.copy(alpha = 0.07f),
-            surfaceHigh = Color.White.copy(alpha = 0.12f),
-            fieldBg = Color.White.copy(alpha = 0.07f),
-            fieldBorder = Color.White.copy(alpha = 0.14f),
-            divider = Color.White.copy(alpha = 0.08f),
+            surface = Color.White.copy(alpha = 0.065f * depth),
+            surfaceHigh = Color.White.copy(alpha = 0.11f * depth),
+            fieldBg = Color.White.copy(alpha = 0.055f * depth),
+            fieldBorder = Color.White.copy(alpha = 0.13f),
+            divider = Color.White.copy(alpha = 0.07f),
             success = Color(0xFF34D399),
             danger = Color(0xFFFF5D7A),
-            navBackground = Color(0xFF12162A).copy(alpha = 0.72f),
-            navSelected = Color.White.copy(alpha = 0.15f),
+            navBackground = Color(0xFF0E1226).copy(alpha = 0.58f),
+            navSelected = Color.White.copy(alpha = 0.12f),
+            sheet = Color(0xFF0B0F1F),
+            dialog = Color(0xFF10152A),
+            scrim = Color.Black,
+            specular = Color.White,
+            shadow = Color.Black,
         )
-    } else {
-        GlassColors(
+        StyleMode.FROSTED_GLASS -> GlassColors(
+            isGlass = true,
+            isFrosted = true,
+            isLight = true,
+            bgTop = Color(0xFFF3F6FD),
+            bgBottom = Color(0xFFDCE4F4),
+            cardTop = Color.White.copy(alpha = (0.68f * depth).coerceAtMost(0.94f)),
+            cardBottom = Color.White.copy(alpha = (0.36f * depth).coerceAtMost(0.82f)),
+            cardBorderStrong = Color.White.copy(alpha = 0.98f),
+            cardBorder = Color.White.copy(alpha = 0.72f),
+            cardBorderSoft = Color.White.copy(alpha = 0.28f),
+            textPrimary = Color(0xFF0F1320),
+            textSecondary = Color(0xFF4B556B),
+            textTertiary = Color(0xFF8792A8),
+            accent = p.lightPrimary,
+            accentSecondary = p.lightSecondary,
+            glowA = p.lightGlow,
+            glowB = p.lightSecondary,
+            glowC = p.primary,
+            onAccent = Color.White,
+            surface = Color.White.copy(alpha = (0.50f * depth).coerceAtMost(0.85f)),
+            surfaceHigh = Color.White.copy(alpha = (0.72f * depth).coerceAtMost(0.95f)),
+            fieldBg = Color.White.copy(alpha = (0.56f * depth).coerceAtMost(0.9f)),
+            fieldBorder = Color.White.copy(alpha = 0.90f),
+            divider = Color(0xFF0F1320).copy(alpha = 0.08f),
+            success = Color(0xFF059669),
+            danger = Color(0xFFE11D48),
+            navBackground = Color.White.copy(alpha = (0.62f * depth).coerceAtMost(0.9f)),
+            navSelected = Color.White.copy(alpha = 0.88f),
+            sheet = Color(0xFFF6F8FD),
+            dialog = Color(0xFFF8FAFF),
+            scrim = Color(0xFFE7EDF9),
+            specular = Color.White,
+            shadow = Color(0xFF1B2A4A),
+        )
+        StyleMode.DEFAULT -> GlassColors(
             isGlass = false,
-            bgTop = Color(0xFF0B0B10),
-            bgBottom = Color(0xFF08080C),
-            cardTop = Color(0xFF1A1A20),
-            cardBottom = Color(0xFF15151A),
-            cardBorderStrong = Color.White.copy(alpha = 0.14f),
-            cardBorder = Color.White.copy(alpha = 0.06f),
+            isFrosted = false,
+            isLight = false,
+            bgTop = Color(0xFF08080D),
+            bgBottom = Color(0xFF050508),
+            cardTop = Color(0xFF15151B),
+            cardBottom = Color(0xFF101015),
+            cardBorderStrong = Color.White.copy(alpha = 0.13f),
+            cardBorder = Color.White.copy(alpha = 0.055f),
             cardBorderSoft = Color.White.copy(alpha = 0.02f),
             textPrimary = Color(0xFFF5F5F7),
-            textSecondary = Color(0xFFA6A6B0),
-            textTertiary = Color(0xFF6F6F7A),
-            accent = if (palette == PaletteId.GLASS_DARK) p.primary else p.primary,
+            textSecondary = Color(0xFFA2A2AE),
+            textTertiary = Color(0xFF6B6B76),
+            accent = p.primary,
             accentSecondary = p.secondary,
             glowA = p.glow,
             glowB = p.secondary,
             glowC = p.primary,
             onAccent = p.onAccent,
-            surface = Color(0xFF202027),
-            surfaceHigh = Color(0xFF2A2A33),
-            fieldBg = Color(0xFF1D1D24),
-            fieldBorder = Color.White.copy(alpha = 0.10f),
-            divider = Color.White.copy(alpha = 0.07f),
+            surface = Color(0xFF1A1A21),
+            surfaceHigh = Color(0xFF23232C),
+            fieldBg = Color(0xFF17171D),
+            fieldBorder = Color.White.copy(alpha = 0.09f),
+            divider = Color.White.copy(alpha = 0.06f),
             success = Color(0xFF34D399),
             danger = Color(0xFFFF4D6D),
-            navBackground = Color(0xFF111116),
-            navSelected = Color.White.copy(alpha = 0.10f),
+            navBackground = Color(0xFF0C0C11),
+            navSelected = Color.White.copy(alpha = 0.09f),
+            sheet = Color(0xFF111116),
+            dialog = Color(0xFF17171D),
+            scrim = Color.Black,
+            specular = Color.White,
+            shadow = Color.Black,
         )
     }
 }
 
+/** Thin, airy 2026 typography: light display weights and tighter tracking on big numerals. */
 private fun scaledTypography(base: Typography, family: FontFamily): Typography = base.copy(
-    displayLarge = base.displayLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 48.sp),
-    displayMedium = base.displayMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 38.sp, lineHeight = 42.sp),
-    displaySmall = base.displaySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 36.sp),
-    headlineLarge = base.headlineLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 35.sp),
-    headlineMedium = base.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 31.sp),
-    headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 27.sp),
-    titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 25.sp),
-    titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp),
-    titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
-    bodyLarge = base.bodyLarge.copy(fontFamily = family, fontSize = 16.sp, lineHeight = 23.sp),
+    displayLarge = base.displayLarge.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-1.4).sp),
+    displayMedium = base.displayMedium.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-1.2).sp),
+    displaySmall = base.displaySmall.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 33.sp, lineHeight = 38.sp, letterSpacing = (-0.8).sp),
+    headlineLarge = base.headlineLarge.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = base.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 29.sp, letterSpacing = (-0.3).sp),
+    headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 25.sp),
+    titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 19.sp, lineHeight = 24.sp),
+    titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 21.sp),
+    titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp),
+    bodyLarge = base.bodyLarge.copy(fontFamily = family, fontSize = 15.sp, lineHeight = 22.sp),
     bodyMedium = base.bodyMedium.copy(fontFamily = family, fontSize = 14.sp, lineHeight = 20.sp),
     bodySmall = base.bodySmall.copy(fontFamily = family, fontSize = 12.sp, lineHeight = 17.sp),
-    labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
-    labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp),
+    labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
     labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 13.sp),
 )
 
@@ -185,31 +294,52 @@ fun GlassAlarmTheme(
     settings: AppSettings,
     content: @Composable () -> Unit,
 ) {
-    val colors = remember(settings.style, settings.palette) {
-        buildGlassColors(settings.style, settings.palette)
+    val colors = remember(settings.style, settings.palette, settings.glassDepth) {
+        buildGlassColors(settings.style, settings.palette, settings.glassDepth)
     }
     val family = rememberAppFont(settings)
     val typography = remember(family) { scaledTypography(Typography(), family) }
     val density = LocalDensity.current
     val colorScheme = remember(colors) {
-        darkColorScheme(
-            primary = colors.accent,
-            onPrimary = colors.onAccent,
-            primaryContainer = colors.accent.copy(alpha = 0.18f),
-            onPrimaryContainer = colors.textPrimary,
-            secondary = colors.accentSecondary,
-            onSecondary = colors.onAccent,
-            background = colors.bgTop,
-            onBackground = colors.textPrimary,
-            surface = colors.surface,
-            onSurface = colors.textPrimary,
-            surfaceVariant = colors.surfaceHigh,
-            onSurfaceVariant = colors.textSecondary,
-            outline = colors.cardBorder,
-            outlineVariant = colors.divider,
-            error = colors.danger,
-            onError = Color.White,
-        )
+        if (colors.isLight) {
+            lightColorScheme(
+                primary = colors.accent,
+                onPrimary = colors.onAccent,
+                primaryContainer = colors.accent.copy(alpha = 0.16f),
+                onPrimaryContainer = colors.textPrimary,
+                secondary = colors.accentSecondary,
+                onSecondary = colors.onAccent,
+                background = colors.bgTop,
+                onBackground = colors.textPrimary,
+                surface = colors.sheet,
+                onSurface = colors.textPrimary,
+                surfaceVariant = colors.surfaceHigh,
+                onSurfaceVariant = colors.textSecondary,
+                outline = colors.cardBorder,
+                outlineVariant = colors.divider,
+                error = colors.danger,
+                onError = Color.White,
+            )
+        } else {
+            darkColorScheme(
+                primary = colors.accent,
+                onPrimary = colors.onAccent,
+                primaryContainer = colors.accent.copy(alpha = 0.18f),
+                onPrimaryContainer = colors.textPrimary,
+                secondary = colors.accentSecondary,
+                onSecondary = colors.onAccent,
+                background = colors.bgTop,
+                onBackground = colors.textPrimary,
+                surface = colors.sheet,
+                onSurface = colors.textPrimary,
+                surfaceVariant = colors.surfaceHigh,
+                onSurfaceVariant = colors.textSecondary,
+                outline = colors.cardBorder,
+                outlineVariant = colors.divider,
+                error = colors.danger,
+                onError = Color.White,
+            )
+        }
     }
 
     CompositionLocalProvider(
@@ -226,11 +356,3 @@ fun GlassAlarmTheme(
         )
     }
 }
-
-/** Only used to keep the unused-import detector quiet for isSystemInDarkTheme on older baselines. */
-@Suppress("unused")
-@Composable
-private fun systemThemeIsDark(): Boolean = isSystemInDarkTheme()
-
-@Suppress("unused")
-private val defaultTextStyle = TextStyle(fontFamily = FontFamily.Serif)

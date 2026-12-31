@@ -1,10 +1,12 @@
 package com.glassalarm.app.data
 
+import androidx.compose.runtime.Immutable
 import java.util.UUID
 
 enum class StyleMode(val key: String) {
     DEFAULT("default"),
-    LIQUID_GLASS("glass");
+    LIQUID_GLASS("glass"),
+    FROSTED_GLASS("frosted");
 
     companion object {
         fun fromKey(key: String?): StyleMode = entries.firstOrNull { it.key == key } ?: DEFAULT
@@ -82,6 +84,7 @@ object AiDefaults {
     }
 }
 
+@Immutable
 data class AiConfig(
     val provider: AiProvider = AiProvider.OPENAI,
     val baseUrl: String = AiDefaults.baseUrl(AiProvider.OPENAI),
@@ -96,6 +99,7 @@ data class AiConfig(
  * One wake-up mission. Every mission type carries its own tuning options so each one can be
  * configured separately in the editor and tried out in the full-screen preview.
  */
+@Immutable
 data class Mission(
     val id: String = UUID.randomUUID().toString(),
     val type: MissionType,
@@ -125,6 +129,7 @@ data class Mission(
         }
 }
 
+@Immutable
 data class Alarm(
     val id: Long = System.currentTimeMillis(),
     val hour: Int = 7,
@@ -153,6 +158,7 @@ data class Alarm(
         get() = missions.map { it.id }
 }
 
+@Immutable
 data class WakeRecord(
     val id: Long = System.currentTimeMillis(),
     val alarmId: Long,
@@ -169,6 +175,7 @@ data class WakeRecord(
  * User-imported MP3/audio file. The same library feeds alarm ringtones and sleep music.
  * [coverPath] is an optional picture attached to the sound (shown in sleep music).
  */
+@Immutable
 data class CustomSound(
     val id: String,
     val name: String,
@@ -187,6 +194,7 @@ object CustomSoundIds {
         soundId?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.takeIf { it.isNotBlank() }
 }
 
+@Immutable
 data class AppSettings(
     val style: StyleMode = StyleMode.DEFAULT,
     val palette: PaletteId = PaletteId.CRIMSON,
@@ -194,6 +202,8 @@ data class AppSettings(
     val fontChoice: FontChoice = FontChoice.SERIF,
     val customFontPath: String? = null,
     val fontScale: Float = 1f,
+    /** 0 = crystal clear glass, 1 = dense frosted panels. */
+    val glassDepth: Float = 0.5f,
     val onboarded: Boolean = false,
     /** User image shown behind the whole app (not the alarm ringing screen). */
     val backgroundImagePath: String? = null,

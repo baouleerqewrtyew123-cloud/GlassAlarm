@@ -70,6 +70,7 @@ class AlarmRingService : Service() {
         }
 
         currentAlarmId = alarmId
+        if (prefs.snoozeLockAlarmId() == alarmId) prefs.clearSnoozeLock()
         com.glassalarm.app.guard.AlarmGuardState.update(alarmId, snoozeCount, wakeCheck, scheduledAt)
         prefs.setRingingState(alarmId, snoozeCount, wakeCheck, scheduledAt)
         val notification = buildNotification(alarmId, alarm.label, snoozeCount, wakeCheck, scheduledAt)

@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%202.3.1-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 2.3.1"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%202.4.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 2.4.0"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.1.21-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.1.21">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-2.3.1-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 2.3.1">
+  <img src="https://img.shields.io/badge/VERSION-2.4.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 2.4.0">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="License GPL-3.0-or-later">
 </p>
 
@@ -23,7 +23,7 @@
   <img src="assets/divider.svg" width="100%" alt="">
 </div>
 
-**GlassAlarm** is a free, local-first alarm clock for Android in **Kotlin + Jetpack Compose**: wake-up missions, your own AI key, custom MP3 ringtones, a full-screen alarm background, an additive quick alarm, a 15-tap emergency skip, sleep music with covers and an off-timer, and two complete visual styles — **Default** and **Liquid Glass**.
+**GlassAlarm** is a free, local-first alarm clock for Android in **Kotlin + Jetpack Compose**: wake-up missions, your own AI key, custom MP3 ringtones, a full-screen alarm background, an additive quick alarm, a 15-tap emergency skip, sleep music with covers and an off-timer, and three complete visual styles — **Default**, **Liquid Glass** and **Frosted Glass**.
 
 - No accounts, no ads, no Pro tier, no analytics, no cloud and no privacy-policy walls — **everything is free and stays on the device**.
 - Russian and English, switchable right on the welcome screen.
@@ -35,7 +35,7 @@
 
 ## 📥 Download
 
-Ready APK: [**Releases → `GlassAlarm-2.3.1.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (version 2.3.1, versionCode 7, ~40 MB, Android 8.0+). Allow installation from unknown sources and install.
+Ready APK: [**Releases → `GlassAlarm-2.4.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (version 2.4.0, versionCode 8, ~40 MB, Android 8.0+). Allow installation from unknown sources and install.
 
 > The release APK is signed with the project key from GitHub Secrets (v2 signature); the debug APK is attached next to it together with `SHA256SUMS.txt`.
 
@@ -111,7 +111,8 @@ Paste your key, adjust the base URL or model if needed, tap **Test connection**,
 
 - **App background** — choose your own picture behind tabs, settings, menus and the welcome screen. It is cropped to fill the screen and darkened for readability. It is **never** used on the alarm ringing screen.
 - **Alarm background** — a separate picture per alarm, shown only while that alarm rings.
-- **Two styles** — Default (deep dark cards, crimson accent) and Liquid Glass (translucent glass, animated orbs, specular edges).
+- **Three styles** — Default (deep dark cards, crimson accent), Liquid Glass (translucent dark glass, luminous orbs, hairline specular rims) and Frosted Glass (milky light panels, airy depth), all with adjustable glass depth, palettes, fonts and backgrounds.
+- **Snooze lock** — after snoozing, the alarm switch, editor and delete action stay locked until the alarm rings again, so a snooze cannot be cancelled by unlocking the phone and opening the app.
 - **Ten palettes** — Glass Dark, Crimson, Blue, Violet, Emerald, Orange, Solar, Teal, Rose, Minimal.
 - **Fonts** — System, Serif, Mono or your own `.ttf` / `.otf` imported from the device.
 - **Text size** — 85–120 % slider.

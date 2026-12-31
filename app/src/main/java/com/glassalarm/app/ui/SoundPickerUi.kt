@@ -62,7 +62,7 @@ fun SoundPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (c.isGlass) Color(0xFF0B0E1C) else Color(0xFF121217),
+        containerColor = c.sheet,
         contentColor = c.textPrimary,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {

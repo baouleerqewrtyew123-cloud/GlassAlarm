@@ -21,6 +21,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -29,6 +31,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -65,11 +68,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -176,6 +182,8 @@ private fun MainApp(vm: AppViewModel) {
     var editorDraft by remember { mutableStateOf<Alarm?>(null) }
     var editorIsNew by remember { mutableStateOf(true) }
     var editorConfigMissionId by remember { mutableStateOf<String?>(null) }
+    // Hoisted so tab scroll positions survive opening the editor or settings sub-pages.
+    val tabStateHolder = rememberSaveableStateHolder()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -209,6 +217,10 @@ private fun MainApp(vm: AppViewModel) {
     }
 
     fun openEditAlarm(alarm: Alarm) {
+        if (vm.isSnoozeLocked(alarm.id)) {
+            Toast.makeText(context, R.string.snooze_lock_toast, Toast.LENGTH_SHORT).show()
+            return
+        }
         // Editing a quick alarm turns it into a regular alarm when saved.
         val draft = if (alarm.quick) {
             alarm.copy(
@@ -252,8 +264,6 @@ private fun MainApp(vm: AppViewModel) {
     ) { target ->
         when (target) {
             RootScreen.Tabs -> {
-                val stateHolder = rememberSaveableStateHolder()
-
                 GlassBackground {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.weight(1f)) {
@@ -261,24 +271,36 @@ private fun MainApp(vm: AppViewModel) {
                                 targetState = tab,
                                 transitionSpec = {
                                     val forward = targetState.ordinal > initialState.ordinal
-                                    (fadeIn(tween(240)) + slideInHorizontally(tween(300)) {
-                                        if (forward) it / 6 else -it / 6
-                                    }) togetherWith
-                                        (fadeOut(tween(180)) + slideOutHorizontally(tween(240)) {
-                                            if (forward) -it / 10 else it / 10
-                                        })
+                                    (
+                                        fadeIn(tween(220)) +
+                                            slideInHorizontally(
+                                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                                            ) { if (forward) it / 8 else -it / 8 } +
+                                            scaleIn(initialScale = 0.97f, animationSpec = tween(260))
+                                        ) togetherWith (
+                                        fadeOut(tween(140)) +
+                                            slideOutHorizontally(tween(180)) { if (forward) -it / 14 else it / 14 } +
+                                            scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+                                        )
                                 },
                                 label = "tabs",
                             ) { currentTab ->
-                                stateHolder.SaveableStateProvider(currentTab.name) {
+                                tabStateHolder.SaveableStateProvider(currentTab.name) {
                                     when (currentTab) {
                                         MainTab.ALARMS -> AlarmsScreen(
                                             alarms = vm.alarms,
-                                            onToggle = { alarm, enabled -> vm.setAlarmEnabled(alarm, enabled) },
+                                            onToggle = { alarm, enabled ->
+                                                if (!vm.setAlarmEnabled(alarm, enabled)) {
+                                                    Toast.makeText(context, R.string.snooze_lock_toast, Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
                                             onEdit = { openEditAlarm(it) },
                                             onDelete = { id ->
-                                                vm.deleteAlarm(id)
-                                                Toast.makeText(context, R.string.alarm_deleted, Toast.LENGTH_SHORT).show()
+                                                if (vm.deleteAlarm(id)) {
+                                                    Toast.makeText(context, R.string.alarm_deleted, Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(context, R.string.snooze_lock_toast, Toast.LENGTH_SHORT).show()
+                                                }
                                             },
                                             onQuickSave = { minutes, soundId, volume ->
                                                 vm.addQuickAlarm(minutes, soundId, volume)
@@ -290,6 +312,8 @@ private fun MainApp(vm: AppViewModel) {
                                             onStartHabit = { showHabit = true },
                                             onOpenSettings = { tabName = MainTab.SETTINGS.name },
                                             onOpenPermissions = { subPageName = SettingsSubPage.PERMISSIONS.name },
+                                            snoozedAlarmId = vm.snoozeLockAlarmId,
+                                            snoozedUntil = vm.snoozeLockUntil,
                                         )
 
                                         MainTab.MUSIC -> SleepMusicScreen(
@@ -360,8 +384,11 @@ private fun MainApp(vm: AppViewModel) {
                         editorConfigMissionId = null
                     },
                     onSave = { saved ->
-                        vm.saveAlarm(saved)
-                        Toast.makeText(context, R.string.alarm_saved, Toast.LENGTH_SHORT).show()
+                        if (vm.saveAlarm(saved)) {
+                            Toast.makeText(context, R.string.alarm_saved, Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, R.string.snooze_lock_toast, Toast.LENGTH_SHORT).show()
+                        }
                         editorDraft = null
                         editorConfigMissionId = null
                     },
@@ -394,6 +421,7 @@ private fun MainApp(vm: AppViewModel) {
                             onPaletteSelected = { vm.setPalette(it) },
                             onFontChoice = { choice -> vm.updateSettings(settings.copy(fontChoice = choice)) },
                             onFontScale = { scale -> vm.updateSettings(settings.copy(fontScale = scale)) },
+                            onGlassDepth = { depth -> vm.updateSettings(settings.copy(glassDepth = depth)) },
                             onImportFont = { uri: Uri -> vm.importFont(uri) },
                             onResetFont = { vm.resetFont() },
                             onImportAppBackground = { uri: Uri -> vm.importAppBackground(uri) },
@@ -432,6 +460,7 @@ private fun GlassBottomBar(
     onSelect: (MainTab) -> Unit,
 ) {
     val c = LocalGlassColors.current
+    val haptics = LocalHapticFeedback.current
     val items = listOf(
         Triple(MainTab.ALARMS, Icons.Rounded.Alarm, R.string.nav_alarm),
         Triple(MainTab.MUSIC, Icons.Rounded.MusicNote, R.string.nav_music),
@@ -442,21 +471,20 @@ private fun GlassBottomBar(
     val selectedIndex = items.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val animatedIndex by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f),
         label = "dockIndex",
     )
     val indicatorColor by animateColorAsState(
         targetValue = when {
-            c.isGlass -> c.accent.copy(alpha = 0.14f)
-            else -> Color.White.copy(alpha = 0.07f)
+            c.isFrosted -> c.accent.copy(alpha = 0.13f)
+            c.isGlass -> c.accent.copy(alpha = 0.16f)
+            else -> Color.White.copy(alpha = 0.08f)
         },
-        animationSpec = tween(280),
+        animationSpec = tween(260),
         label = "dockIndicator",
     )
     val shape = RoundedCornerShape(30.dp)
-    val indicatorShape = RoundedCornerShape(22.dp)
-    // More transparent dock: only a light scrim behind and a see-through glass plate.
-    val dockPlate = c.navBackground.copy(alpha = if (c.isGlass) 0.36f else 0.58f)
+    val indicatorShape = RoundedCornerShape(24.dp)
 
     Box(
         modifier = Modifier
@@ -465,39 +493,39 @@ private fun GlassBottomBar(
                 Brush.verticalGradient(
                     listOf(
                         Color.Transparent,
-                        c.bgBottom.copy(alpha = 0.22f),
-                        c.bgBottom.copy(alpha = 0.42f),
+                        c.bgBottom.copy(alpha = 0.34f),
                     ),
                 ),
             )
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
+                .height(58.dp)
+                .shadow(10.dp, shape, clip = false)
                 .clip(shape)
-                .background(dockPlate)
-                .border(1.dp, c.cardBorder.copy(alpha = if (c.isGlass) 0.9f else 0.6f), shape)
-                .padding(5.dp),
+                .background(c.navBackground)
+                .border(0.8.dp, c.cardBorderStrong, shape)
+                .padding(4.dp),
         ) {
             val density = LocalDensity.current
             val itemWidth = maxWidth / items.size
             val itemWidthPx = with(density) { itemWidth.toPx() }
 
-            // Sliding selection pill behind the dock items.
+            // Sliding glass selection pill behind the dock items.
             Box(
                 modifier = Modifier
                     .offset { IntOffset((animatedIndex * itemWidthPx).roundToInt(), 0) }
                     .width(itemWidth)
                     .fillMaxHeight()
-                    .padding(horizontal = 2.dp)
+                    .padding(horizontal = 1.5.dp)
                     .clip(indicatorShape)
                     .background(indicatorColor)
                     .then(
                         if (c.isGlass) {
-                            Modifier.border(1.dp, c.accent.copy(alpha = 0.36f), indicatorShape)
+                            Modifier.border(0.8.dp, c.accent.copy(alpha = 0.35f), indicatorShape)
                         } else {
                             Modifier
                         },
@@ -512,22 +540,32 @@ private fun GlassBottomBar(
                     val isSelected = selected == tab
                     val iconColor by animateColorAsState(
                         targetValue = if (isSelected) {
-                            if (c.isGlass) c.accentSecondary else c.textPrimary
+                            if (c.isLight) c.accent else c.accentSecondary
                         } else {
                             c.textTertiary
                         },
-                        animationSpec = tween(240),
+                        animationSpec = tween(220),
                         label = "dockIconColor$index",
                     )
                     val textColor by animateColorAsState(
                         targetValue = if (isSelected) c.textPrimary else c.textTertiary,
-                        animationSpec = tween(240),
+                        animationSpec = tween(220),
                         label = "dockTextColor$index",
                     )
                     val iconScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.14f else 1f,
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 480f),
+                        animationSpec = spring(dampingRatio = 0.45f, stiffness = 480f),
                         label = "dockIconScale$index",
+                    )
+                    val iconLift by animateFloatAsState(
+                        targetValue = if (isSelected) -1.5f else 0f,
+                        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+                        label = "dockIconLift$index",
+                    )
+                    val labelAlpha by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0.70f,
+                        animationSpec = tween(220),
+                        label = "dockLabelAlpha$index",
                     )
                     val interaction = remember { MutableInteractionSource() }
                     val pressScale = rememberPressScale(interaction)
@@ -542,10 +580,15 @@ private fun GlassBottomBar(
                             .clip(indicatorShape)
                             .clickable(
                                 interactionSource = interaction,
-                                indication = LocalIndication.current,
-                            ) { onSelect(tab) },
+                                indication = null,
+                            ) {
+                                if (!isSelected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    onSelect(tab)
+                                }
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             imageVector = icon,
@@ -556,15 +599,17 @@ private fun GlassBottomBar(
                                 .graphicsLayer {
                                     scaleX = iconScale
                                     scaleY = iconScale
+                                    translationY = iconLift.dp.toPx()
                                 },
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = stringResource(labelRes),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.2.sp),
                             color = textColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer { alpha = labelAlpha },
                         )
                     }
                 }

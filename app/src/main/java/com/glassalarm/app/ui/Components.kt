@@ -3,6 +3,7 @@ package com.glassalarm.app.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,7 +14,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,22 +41,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -69,6 +72,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,12 +86,14 @@ import androidx.compose.ui.unit.sp
 import com.glassalarm.app.ui.theme.LocalAppBackgroundPath
 import com.glassalarm.app.ui.theme.LocalGlassColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** Springy press scale used by every tappable glass surface. */
 @Composable
 internal fun rememberPressScale(
     interaction: MutableInteractionSource,
@@ -92,8 +101,8 @@ internal fun rememberPressScale(
 ): Float {
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.955f else 1f,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = 680f),
+        targetValue = if (pressed && enabled) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 720f),
         label = "pressScale",
     )
     return scale
@@ -117,6 +126,9 @@ fun GlassBackground(
 /**
  * Full-screen background. When [useAppBackground] is false only [imagePath] is used
  * (or the built-in gradient if it is null), so the alarm screen never borrows the app image.
+ *
+ * Performance: the animated glow layers are pre-recorded canvases that are only translated by
+ * [graphicsLayer] (GPU), so the drift costs no recomposition and no per-frame draw recording.
  */
 @Composable
 fun GlassBackgroundInternal(
@@ -143,21 +155,22 @@ fun GlassBackgroundInternal(
     }
     val imageAlpha by animateFloatAsState(
         targetValue = if (bitmap != null) 1f else 0f,
-        animationSpec = tween(450),
+        animationSpec = tween(600),
         label = "bgImageAlpha",
     )
 
     val transition = rememberInfiniteTransition(label = "bg")
-    val drift by transition.animateFloat(
+    val driftState: State<Float> = transition.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (animated) 16000 else 1, easing = LinearEasing),
+            animation = tween(18000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "drift",
     )
-    val d = if (animated) drift else 0f
+    val drift: () -> Float = if (animated) ({ driftState.value }) else ({ 0f })
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -178,86 +191,122 @@ fun GlassBackgroundInternal(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = (dim * 0.72f).coerceIn(0f, 0.9f)),
-                                Color.Black.copy(alpha = dim.coerceIn(0f, 0.9f)),
-                                Color.Black.copy(alpha = (dim + 0.18f).coerceIn(0f, 0.92f)),
+                                c.scrim.copy(alpha = (dim * 0.70f).coerceIn(0f, 0.9f)),
+                                c.scrim.copy(alpha = dim.coerceIn(0f, 0.9f)),
+                                c.scrim.copy(alpha = (dim + 0.16f).coerceIn(0f, 0.92f)),
                             ),
                         ),
                     ),
             )
         }
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            val strength = (if (c.isGlass) 1f else 0.20f) * (if (bitmap != null) 0.55f else 1f)
 
-            val r1 = w * 0.82f
-            val c1 = Offset(w * (0.90f + 0.05f * d), h * (0.08f + 0.025f * d))
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        c.glowA.copy(alpha = 0.46f * strength),
-                        c.glowA.copy(alpha = 0.14f * strength),
-                        Color.Transparent,
-                    ),
-                    center = c1,
-                    radius = r1,
-                ),
-                radius = r1,
-                center = c1,
-            )
+        // Layer A — two soft colour orbs drifting right/down.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    val d = drift()
+                    translationX = d * 26.dp.toPx()
+                    translationY = d * 18.dp.toPx()
+                },
+        ) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val strength = (if (c.isGlass) 1f else 0.18f) * (if (bitmap != null) 0.5f else 1f)
+                val orbAlpha = if (c.isFrosted) 0.36f else 0.44f
 
-            val r2 = w * 0.72f
-            val c2 = Offset(w * (0.06f - 0.05f * d), h * (0.46f + 0.04f * d))
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        c.glowB.copy(alpha = 0.32f * strength),
-                        c.glowB.copy(alpha = 0.08f * strength),
-                        Color.Transparent,
-                    ),
-                    center = c2,
-                    radius = r2,
-                ),
-                radius = r2,
-                center = c2,
-            )
-
-            val r3 = w * 0.85f
-            val c3 = Offset(w * (0.82f - 0.05f * d), h * (0.92f + 0.03f * d))
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        c.glowC.copy(alpha = 0.30f * strength),
-                        c.glowC.copy(alpha = 0.06f * strength),
-                        Color.Transparent,
-                    ),
-                    center = c3,
-                    radius = r3,
-                ),
-                radius = r3,
-                center = c3,
-            )
-
-            if (c.isGlass) {
-                // faint diagonal light sheet, like light across glass
-                drawRect(
-                    brush = Brush.linearGradient(
+                val r1 = w * 0.86f
+                val c1 = Offset(w * 0.92f, h * 0.06f)
+                drawCircle(
+                    brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.055f),
+                            c.glowA.copy(alpha = orbAlpha * strength),
+                            c.glowA.copy(alpha = 0.12f * strength),
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.025f),
                         ),
-                        start = Offset(0f, 0f),
-                        end = Offset(w, h * 0.55f),
+                        center = c1,
+                        radius = r1,
                     ),
+                    radius = r1,
+                    center = c1,
                 )
-                // soft specks
-                for (i in 0 until 34) {
-                    val x = ((i * 73 + 17) % 101) / 101f * w
-                    val y = ((i * 37 + 11) % 97) / 97f * h
-                    val a = 0.04f + 0.09f * (((i * 13) % 7) / 7f)
-                    drawCircle(Color.White.copy(alpha = a), radius = 1.25f * density, center = Offset(x, y))
+
+                val r2 = w * 0.74f
+                val c2 = Offset(w * 0.04f, h * 0.42f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            c.glowB.copy(alpha = 0.30f * strength),
+                            c.glowB.copy(alpha = 0.07f * strength),
+                            Color.Transparent,
+                        ),
+                        center = c2,
+                        radius = r2,
+                    ),
+                    radius = r2,
+                    center = c2,
+                )
+            }
+        }
+
+        // Layer B — third orb, light sheet and fine specks drifting the other way.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    val d = drift()
+                    translationX = -d * 18.dp.toPx()
+                    translationY = d * 10.dp.toPx()
+                },
+        ) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val strength = (if (c.isGlass) 1f else 0.16f) * (if (bitmap != null) 0.5f else 1f)
+
+                val r3 = w * 0.9f
+                val c3 = Offset(w * 0.86f, h * 0.96f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            c.glowC.copy(alpha = (if (c.isFrosted) 0.28f else 0.28f) * strength),
+                            c.glowC.copy(alpha = 0.05f * strength),
+                            Color.Transparent,
+                        ),
+                        center = c3,
+                        radius = r3,
+                    ),
+                    radius = r3,
+                    center = c3,
+                )
+
+                if (c.isGlass) {
+                    // Faint diagonal light sheet, like light across glass.
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                c.specular.copy(alpha = if (c.isFrosted) 0.30f else 0.055f),
+                                Color.Transparent,
+                                c.specular.copy(alpha = if (c.isFrosted) 0.14f else 0.022f),
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(w, h * 0.55f),
+                        ),
+                    )
+                    if (!c.isFrosted) {
+                        // Static micro specks (drawn once, not animated).
+                        for (i in 0 until 30) {
+                            val x = ((i * 73 + 17) % 101) / 101f * w
+                            val y = ((i * 37 + 11) % 97) / 97f * h
+                            val a = 0.035f + 0.075f * (((i * 13) % 7) / 7f)
+                            drawCircle(
+                                Color.White.copy(alpha = a),
+                                radius = 1.1f * density,
+                                center = Offset(x, y),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -265,12 +314,17 @@ fun GlassBackgroundInternal(
     }
 }
 
+/**
+ * Thin glass card: hairline 0.8dp rim, soft top gloss, generous corner radius.
+ * [highlight] adds an accent rim (used for the snooze-locked alarm).
+ */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(26.dp),
-    padding: PaddingValues = PaddingValues(18.dp),
+    shape: Shape = RoundedCornerShape(28.dp),
+    padding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
+    highlight: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalGlassColors.current
@@ -285,46 +339,54 @@ fun GlassCard(
     if (onClick != null) {
         base = base.clickable(
             interactionSource = interaction,
-            indication = LocalIndication.current,
+            indication = null,
             onClick = onClick,
         )
     }
     base = base
-        .background(Brush.verticalGradient(listOf(c.cardTop, c.cardBottom)))
-        .drawBehind {
-            // top gloss inside the card
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (c.isGlass) 0.11f else 0.035f),
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = size.height * 0.42f,
+        .drawWithCache {
+            val fill = Brush.verticalGradient(listOf(c.cardTop, c.cardBottom))
+            val gloss = Brush.verticalGradient(
+                colors = listOf(
+                    c.specular.copy(alpha = if (c.isFrosted) 0.55f else if (c.isGlass) 0.16f else 0.035f),
+                    Color.Transparent,
+                ),
+                startY = 0f,
+                endY = size.height * 0.46f,
+            )
+            val specularLine = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    c.specular.copy(alpha = if (c.isFrosted) 0.95f else if (c.isGlass) 0.62f else 0f),
+                    Color.Transparent,
                 ),
             )
-            if (c.isGlass) {
-                // thin specular line along the top edge
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.55f),
-                            Color.Transparent,
-                        ),
-                    ),
-                    start = Offset(size.width * 0.08f, 1.2f),
-                    end = Offset(size.width * 0.92f, 1.2f),
-                    strokeWidth = 1.2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
+            val lineY = 0.7.dp.toPx()
+            val lineStroke = 0.9.dp.toPx()
+            val showSpecular = c.isGlass
+            onDrawBehind {
+                drawRect(fill)
+                drawRect(gloss)
+                if (showSpecular) {
+                    drawLine(
+                        brush = specularLine,
+                        start = Offset(size.width * 0.07f, lineY),
+                        end = Offset(size.width * 0.93f, lineY),
+                        strokeWidth = lineStroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
             }
         }
         .border(
-            width = 1.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(c.cardBorderStrong, c.cardBorder, c.cardBorderSoft),
-            ),
+            width = if (c.isGlass) 0.8.dp else 1.dp,
+            brush = if (highlight != null) {
+                Brush.linearGradient(
+                    listOf(highlight.copy(alpha = 0.95f), highlight.copy(alpha = 0.30f)),
+                )
+            } else {
+                Brush.linearGradient(listOf(c.cardBorderStrong, c.cardBorder, c.cardBorderSoft))
+            },
             shape = shape,
         )
     Column(modifier = base.padding(padding), content = content)
@@ -336,8 +398,8 @@ fun GlassIconButton(
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    iconSize: Dp = 22.dp,
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
     tint: Color? = null,
     background: Color? = null,
 ) {
@@ -353,10 +415,10 @@ fun GlassIconButton(
             .size(size)
             .clip(CircleShape)
             .background(background ?: c.surface)
-            .border(1.dp, c.cardBorder, CircleShape)
+            .border(0.75.dp, c.cardBorder, CircleShape)
             .clickable(
                 interactionSource = interaction,
-                indication = LocalIndication.current,
+                indication = null,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -380,33 +442,42 @@ fun PrimaryButton(
     compact: Boolean = false,
 ) {
     val c = LocalGlassColors.current
-    val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
+    val shape = RoundedCornerShape(50)
     val interaction = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(interaction, enabled)
     Box(
         modifier = modifier
-            .height(if (compact) 46.dp else 56.dp)
+            .height(if (compact) 42.dp else 52.dp)
             .alpha(if (enabled) 1f else 0.38f)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
             .clip(shape)
-            .background(
-                if (c.isGlass) {
+            .drawWithCache {
+                val fill = if (c.isGlass) {
                     Brush.horizontalGradient(listOf(c.accent, c.accentSecondary))
                 } else {
                     Brush.horizontalGradient(listOf(c.accent, c.accent))
-                },
-            )
+                }
+                val gloss = Brush.verticalGradient(
+                    colors = listOf(c.specular.copy(alpha = if (c.isGlass) 0.30f else 0.12f), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.6f,
+                )
+                onDrawBehind {
+                    drawRect(fill)
+                    drawRect(gloss)
+                }
+            }
             .border(
-                width = 1.dp,
-                color = if (c.isGlass) Color.White.copy(alpha = 0.42f) else Color.Transparent,
+                width = 0.8.dp,
+                color = if (c.isGlass) c.specular.copy(alpha = 0.40f) else Color.Transparent,
                 shape = shape,
             )
             .clickable(
                 interactionSource = interaction,
-                indication = LocalIndication.current,
+                indication = null,
                 enabled = enabled,
                 onClick = onClick,
             ),
@@ -414,13 +485,13 @@ fun PrimaryButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = c.onAccent,
                 textAlign = TextAlign.Center,
             )
@@ -438,12 +509,12 @@ fun SecondaryButton(
     compact: Boolean = false,
 ) {
     val c = LocalGlassColors.current
-    val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
+    val shape = RoundedCornerShape(50)
     val interaction = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(interaction, enabled)
     Box(
         modifier = modifier
-            .height(if (compact) 44.dp else 54.dp)
+            .height(if (compact) 42.dp else 50.dp)
             .alpha(if (enabled) 1f else 0.38f)
             .graphicsLayer {
                 scaleX = pressScale
@@ -451,10 +522,10 @@ fun SecondaryButton(
             }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(c.cardTop, c.cardBottom)))
-            .border(1.dp, c.cardBorderStrong, shape)
+            .border(0.8.dp, c.cardBorderStrong, shape)
             .clickable(
                 interactionSource = interaction,
-                indication = LocalIndication.current,
+                indication = null,
                 enabled = enabled,
                 onClick = onClick,
             ),
@@ -462,7 +533,7 @@ fun SecondaryButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(19.dp))
+                Icon(icon, contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
@@ -475,32 +546,135 @@ fun SecondaryButton(
     }
 }
 
+/**
+ * Thin glass switch (46×28dp) with a springy thumb.
+ * When [locked] is true the switch refuses to toggle, shows a lock glyph and calls
+ * [onLockedClick] with a small shake so the user learns why nothing happened.
+ */
 @Composable
 fun GlassSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    locked: Boolean = false,
+    onLockedClick: (() -> Unit)? = null,
 ) {
     val c = LocalGlassColors.current
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = if (c.isGlass) Color.White else c.onAccent,
-            checkedTrackColor = c.accent,
-            checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = if (c.isGlass) Color.White.copy(alpha = 0.9f) else Color(0xFFD4D4D8),
-            uncheckedTrackColor = if (c.isGlass) Color.White.copy(alpha = 0.14f) else Color(0xFF2A2A31),
-            uncheckedBorderColor = c.cardBorder,
-        ),
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val active = enabled && !locked
+    val progress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 560f),
+        label = "switchProgress",
     )
+    val press by animateFloatAsState(
+        targetValue = if (pressed && active) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
+        label = "switchPress",
+    )
+    val lockAlpha by animateFloatAsState(
+        targetValue = if (locked) 1f else 0f,
+        animationSpec = tween(220),
+        label = "switchLock",
+    )
+    val shake = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+
+    val trackOff = if (c.isLight) c.textPrimary.copy(alpha = 0.16f) else c.surfaceHigh
+    val trackOn = if (locked) c.textTertiary.copy(alpha = 0.62f) else c.accent
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) trackOn else trackOff,
+        animationSpec = tween(240),
+        label = "switchTrack",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = when {
+            c.isGlass -> c.specular.copy(alpha = if (locked) 0.82f else 1f)
+            checked -> c.onAccent
+            else -> Color(0xFFD4D4D8)
+        },
+        animationSpec = tween(200),
+        label = "switchThumb",
+    )
+
+    val trackWidth = 46.dp
+    val trackHeight = 28.dp
+    val inset = 3.dp
+    val thumbSize = 22.dp
+
+    Box(
+        modifier = modifier
+            .size(trackWidth, trackHeight)
+            .alpha(if (enabled) 1f else 0.4f)
+            .graphicsLayer {
+                scaleX = 1f + 0.06f * press
+                scaleY = 1f + 0.06f * press
+            }
+            .clip(RoundedCornerShape(50))
+            .background(trackColor)
+            .border(
+                width = 0.8.dp,
+                color = if (c.isLight) c.specular.copy(alpha = 0.95f) else c.cardBorder,
+                shape = RoundedCornerShape(50),
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+            ) {
+                if (locked) {
+                    onLockedClick?.invoke()
+                    scope.launch {
+                        shake.snapTo(0f)
+                        shake.animateTo(1f, tween(60))
+                        shake.animateTo(-1f, tween(70))
+                        shake.animateTo(0f, tween(90))
+                    }
+                } else {
+                    onCheckedChange(!checked)
+                }
+            }
+            .semantics {
+                role = Role.Switch
+                stateDescription = if (checked) "On" else "Off"
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = inset)
+                .offset {
+                    val travel = (trackWidth - thumbSize - inset * 2).toPx()
+                    IntOffset((travel * progress + shake.value * 2.dp.toPx()).roundToInt(), 0)
+                }
+                .size(thumbSize)
+                .graphicsLayer {
+                    scaleX = 1f - 0.06f * press
+                    scaleY = 1f - 0.06f * press
+                }
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(listOf(thumbColor, thumbColor.copy(alpha = 0.86f))),
+                )
+                .border(0.6.dp, c.specular.copy(alpha = 0.55f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = c.textPrimary.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .size(12.dp)
+                    .graphicsLayer { alpha = lockAlpha },
+            )
+        }
+    }
 }
 
 /**
- * iOS-style segmented toggle with a springy thumb that slides between options.
+ * iOS-style segmented toggle with a springy glass thumb that slides between options.
  * Used for style/language pickers and for every multi-option mission setting.
  */
 @Composable
@@ -516,26 +690,27 @@ fun <T> SegmentedControl(
         .coerceAtMost((options.size - 1).coerceAtLeast(0))
     val animatedIndex by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 480f),
         label = "segmentedIndex",
     )
-    val shape = RoundedCornerShape(22.dp)
-    val thumbShape = RoundedCornerShape(18.dp)
-    val thumbBrush = if (c.isGlass) {
-        Brush.horizontalGradient(listOf(c.accent, c.accentSecondary))
-    } else {
-        Brush.horizontalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEDEDF2)))
+    val shape = RoundedCornerShape(50)
+    val thumbShape = RoundedCornerShape(50)
+    val thumbBrush = when {
+        c.isFrosted -> Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5FD)))
+        c.isGlass -> Brush.horizontalGradient(listOf(c.accent, c.accentSecondary))
+        else -> Brush.horizontalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEDEDF2)))
     }
-    val thumbText = if (c.isGlass) c.onAccent else Color(0xFF101014)
+    val thumbText = if (c.isFrosted) Color(0xFF0F1320) else if (c.isGlass) c.onAccent else Color(0xFF101014)
+    val trackColor = if (c.isGlass) c.surface else Color(0xFF16161B)
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(42.dp)
             .clip(shape)
-            .background(if (c.isGlass) c.surface else Color(0xFF16161B))
-            .border(1.dp, c.cardBorder, shape)
-            .padding(4.dp),
+            .background(trackColor)
+            .border(0.8.dp, c.cardBorder, shape)
+            .padding(3.dp),
     ) {
         if (options.isNotEmpty()) {
             val itemWidth = maxWidth / options.size
@@ -550,12 +725,14 @@ fun <T> SegmentedControl(
                     .padding(horizontal = 1.dp)
                     .clip(thumbShape)
                     .background(thumbBrush)
-                    .then(
-                        if (c.isGlass) {
-                            Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), thumbShape)
-                        } else {
-                            Modifier
+                    .border(
+                        width = 0.7.dp,
+                        color = when {
+                            c.isFrosted -> Color.White.copy(alpha = 0.95f)
+                            c.isGlass -> Color.White.copy(alpha = 0.35f)
+                            else -> Color.Transparent
                         },
+                        shape = thumbShape,
                     ),
             )
 
@@ -564,7 +741,7 @@ fun <T> SegmentedControl(
                     val isSelected = value == selected
                     val foreground by animateColorAsState(
                         targetValue = if (isSelected) thumbText else c.textSecondary,
-                        animationSpec = tween(220),
+                        animationSpec = tween(200),
                         label = "segmentedFg$index",
                     )
                     val interaction = remember { MutableInteractionSource() }
@@ -580,14 +757,14 @@ fun <T> SegmentedControl(
                             .clip(thumbShape)
                             .clickable(
                                 interactionSource = interaction,
-                                indication = LocalIndication.current,
+                                indication = null,
                             ) { onSelect(value) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = foreground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -606,9 +783,9 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     val c = LocalGlassColors.current
     Text(
         text = text.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp, fontSize = 11.sp),
         color = c.textTertiary,
-        modifier = modifier.padding(top = 8.dp, bottom = 4.dp),
+        modifier = modifier.padding(top = 8.dp, bottom = 6.dp, start = 4.dp),
     )
 }
 
@@ -658,13 +835,15 @@ fun SubScreenHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassIconButton(
             icon = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = "Back",
             onClick = onBack,
+            size = 40.dp,
+            iconSize = 19.dp,
         )
         Text(
             text = title,
@@ -684,7 +863,7 @@ fun SubScreenHeader(
                 content = trailing,
             )
         } else {
-            Spacer(Modifier.width(44.dp))
+            Spacer(Modifier.width(40.dp))
         }
     }
 }
@@ -695,16 +874,16 @@ fun IconBubble(
     tint: Color,
     background: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 46.dp,
-    iconSize: Dp = 23.dp,
-    shape: Shape = RoundedCornerShape(16.dp),
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
+    shape: Shape = RoundedCornerShape(14.dp),
 ) {
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
             .background(background)
-            .border(1.dp, tint.copy(alpha = 0.20f), shape),
+            .border(0.75.dp, tint.copy(alpha = 0.22f), shape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -749,20 +928,20 @@ fun Waveform(
                 val shift = if (line % 2 == 0) 1f else -1f
                 val y = mid + sin(u * (2f * PI).toFloat() * (1.9f + line * 0.38f) + phase * shift + line * 0.7f) * amp * envelope
                 if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
-                x += 3.dp.toPx()
+                x += 4.dp.toPx()
             }
             val alpha = 0.20f + 0.12f * (line + 1)
             drawPath(
                 path = path,
                 color = baseColor.copy(alpha = alpha.coerceAtMost(0.6f)),
-                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round),
             )
         }
         drawLine(
             color = c.cardBorder,
             start = Offset(0f, mid),
             end = Offset(w, mid),
-            strokeWidth = 1.dp.toPx(),
+            strokeWidth = 0.8.dp.toPx(),
         )
     }
 }
@@ -770,7 +949,7 @@ fun Waveform(
 @Composable
 fun TextFieldSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     content: @Composable () -> Unit,
 ) {
     val c = LocalGlassColors.current
@@ -778,7 +957,7 @@ fun TextFieldSurface(
         modifier = modifier
             .clip(shape)
             .background(c.fieldBg)
-            .border(1.dp, c.fieldBorder, shape),
+            .border(0.8.dp, c.fieldBorder, shape),
         contentAlignment = Alignment.CenterStart,
     ) {
         content()
@@ -801,10 +980,10 @@ fun EmptyStateCard(
             IconBubble(
                 icon = icon,
                 tint = c.accent,
-                background = c.accent.copy(alpha = 0.14f),
-                size = 58.dp,
-                iconSize = 28.dp,
-                shape = RoundedCornerShape(20.dp),
+                background = c.accent.copy(alpha = 0.12f),
+                size = 54.dp,
+                iconSize = 26.dp,
+                shape = RoundedCornerShape(18.dp),
             )
             Spacer(Modifier.height(14.dp))
             Text(
@@ -837,18 +1016,18 @@ fun SelectableChip(
     val interaction = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(interaction, enabled)
     val background by animateColorAsState(
-        targetValue = if (selected) c.accent.copy(alpha = 0.20f) else c.surface,
-        animationSpec = tween(220),
+        targetValue = if (selected) c.accent.copy(alpha = 0.18f) else c.surface,
+        animationSpec = tween(200),
         label = "chipBackground",
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) c.accent.copy(alpha = 0.85f) else c.cardBorder,
-        animationSpec = tween(220),
+        animationSpec = tween(200),
         label = "chipBorder",
     )
     val textColor by animateColorAsState(
         targetValue = if (selected) c.accent else c.textSecondary,
-        animationSpec = tween(220),
+        animationSpec = tween(200),
         label = "chipText",
     )
     Box(
@@ -860,14 +1039,14 @@ fun SelectableChip(
             }
             .clip(shape)
             .background(background)
-            .border(1.dp, borderColor, shape)
+            .border(0.8.dp, borderColor, shape)
             .clickable(
                 interactionSource = interaction,
-                indication = LocalIndication.current,
+                indication = null,
                 enabled = enabled,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -898,10 +1077,10 @@ fun BackgroundImagePreview(
         modifier = modifier
             .clip(shape)
             .background(Brush.verticalGradient(listOf(c.bgTop, c.bgBottom)))
-            .border(1.dp, c.cardBorderStrong, shape),
+            .border(0.8.dp, c.cardBorderStrong, shape),
     ) {
         if (bitmap != null) {
-            androidx.compose.foundation.Image(
+            Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
@@ -910,7 +1089,7 @@ fun BackgroundImagePreview(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.18f)),
+                    .background(c.scrim.copy(alpha = 0.18f)),
             )
         } else {
             Box(
@@ -973,7 +1152,7 @@ fun GlassTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalGlassColors.current
-    androidx.compose.material3.OutlinedTextField(
+    OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
@@ -993,8 +1172,8 @@ fun GlassTextField(
         trailingIcon = trailingIcon,
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,
-        shape = RoundedCornerShape(18.dp),
-        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = c.textPrimary,
             unfocusedTextColor = c.textPrimary,
             focusedContainerColor = c.fieldBg,

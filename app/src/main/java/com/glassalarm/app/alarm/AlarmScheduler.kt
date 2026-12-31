@@ -71,8 +71,20 @@ object AlarmScheduler {
         alarm: Alarm,
         snoozeCount: Int,
         minutes: Int,
+    ): Long = scheduleSnoozeAt(
+        context = context,
+        alarm = alarm,
+        snoozeCount = snoozeCount,
+        triggerAt = System.currentTimeMillis() + minutes.coerceAtLeast(1) * 60_000L,
+    )
+
+    /** Schedules a snooze for an exact wall-clock time (used to restore a snooze after reboot). */
+    fun scheduleSnoozeAt(
+        context: Context,
+        alarm: Alarm,
+        snoozeCount: Int,
+        triggerAt: Long,
     ): Long {
-        val triggerAt = System.currentTimeMillis() + minutes.coerceAtLeast(1) * 60_000L
         val intent = ringIntent(context, alarm.id).apply {
             putExtra(EXTRA_SCHEDULED_AT, triggerAt)
             putExtra(EXTRA_TRIGGER_AT, triggerAt)
@@ -143,7 +155,25 @@ object AlarmScheduler {
     fun rescheduleAll(context: Context) {
         val prefs = AppPrefs.get(context)
         val now = System.currentTimeMillis()
+
+        // A snoozed alarm keeps its exact snooze time and its lock across a reboot.
+        val snoozeId = prefs.snoozeLockAlarmId()
+        val snoozeUntil = prefs.snoozeLockUntil()
+        var restoredSnoozeId = -1L
+        if (snoozeId > 0L) {
+            val snoozed = prefs.getAlarm(snoozeId)
+            if (snoozed != null && snoozeUntil > now) {
+                // The lock guarantees the snooze rings even if the flag was flipped elsewhere.
+                if (!snoozed.enabled) prefs.upsertAlarm(snoozed.copy(enabled = true))
+                scheduleSnoozeAt(context, snoozed, prefs.snoozeLockCount(), snoozeUntil)
+                restoredSnoozeId = snoozeId
+            } else {
+                prefs.clearSnoozeLock()
+            }
+        }
+
         prefs.loadAlarms().forEach { alarm ->
+            if (alarm.id == restoredSnoozeId) return@forEach
             if (alarm.quick && (alarm.oneShotAt ?: 0L) <= now) {
                 cancelAlarm(context, alarm.id)
                 prefs.deleteAlarm(alarm.id)
@@ -172,6 +202,7 @@ object AlarmScheduler {
             prefs.deleteAlarm(alarmId)
             return null
         }
+        if (prefs.snoozeLockAlarmId() == alarmId) prefs.clearSnoozeLock()
 
         val updated: Alarm
         if (alarm.repeatMask == 0) {

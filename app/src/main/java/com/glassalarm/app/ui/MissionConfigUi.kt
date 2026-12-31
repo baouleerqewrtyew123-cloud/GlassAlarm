@@ -71,7 +71,7 @@ fun MissionPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (c.isGlass) Color(0xFF0B0E1C) else Color(0xFF121217),
+        containerColor = c.sheet,
         contentColor = c.textPrimary,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {
@@ -200,7 +200,7 @@ private fun MissionPickRow(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF3A2F16))
+                        .background(badgeColor.copy(alpha = 0.16f))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
@@ -230,7 +230,7 @@ fun MissionConfigSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (c.isGlass) Color(0xFF0B0E1C) else Color(0xFF121217),
+        containerColor = c.sheet,
         contentColor = c.textPrimary,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {

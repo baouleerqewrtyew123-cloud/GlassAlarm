@@ -8,14 +8,20 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -64,8 +70,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,8 +103,8 @@ import com.glassalarm.app.R
 import com.glassalarm.app.data.Alarm
 import com.glassalarm.app.data.CustomSound
 import com.glassalarm.app.guard.AlarmGuardService
-import com.glassalarm.app.data.MissionType
 import com.glassalarm.app.ui.theme.LocalGlassColors
+import kotlinx.coroutines.delay
 
 @Composable
 fun AlarmsScreen(
@@ -111,6 +119,8 @@ fun AlarmsScreen(
     onStartHabit: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPermissions: () -> Unit,
+    snoozedAlarmId: Long = -1L,
+    snoozedUntil: Long = 0L,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalGlassColors.current
@@ -120,6 +130,10 @@ fun AlarmsScreen(
     var showQuick by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Alarm?>(null) }
     var permissionTick by remember { mutableIntStateOf(0) }
+    val lockToastText = stringResource(R.string.snooze_lock_toast)
+    val showLockToast = {
+        ToastHelper.short(context, lockToastText)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -152,8 +166,8 @@ fun AlarmsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 MainHeader(
@@ -164,7 +178,7 @@ fun AlarmsScreen(
                             icon = Icons.Rounded.Settings,
                             contentDescription = stringResource(R.string.nav_settings),
                             onClick = onOpenSettings,
-                            size = 46.dp,
+                            size = 42.dp,
                         )
                     },
                 )
@@ -174,7 +188,7 @@ fun AlarmsScreen(
                 item {
                     GlassCard(
                         modifier = Modifier.fillMaxWidth(),
-                        padding = PaddingValues(14.dp),
+                        padding = PaddingValues(13.dp),
                         shape = RoundedCornerShape(24.dp),
                         onClick = onOpenPermissions,
                     ) {
@@ -182,9 +196,9 @@ fun AlarmsScreen(
                             IconBubble(
                                 icon = Icons.Rounded.Lock,
                                 tint = c.accent,
-                                background = c.accent.copy(alpha = 0.15f),
-                                size = 42.dp,
-                                iconSize = 21.dp,
+                                background = c.accent.copy(alpha = 0.12f),
+                                size = 40.dp,
+                                iconSize = 19.dp,
                                 shape = RoundedCornerShape(13.dp),
                             )
                             Spacer(Modifier.width(12.dp))
@@ -205,9 +219,9 @@ fun AlarmsScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(c.accent.copy(alpha = 0.16f))
-                                    .border(1.dp, c.accent.copy(alpha = 0.5f), RoundedCornerShape(50))
-                                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                                    .background(c.accent.copy(alpha = 0.14f))
+                                    .border(0.8.dp, c.accent.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                    .padding(horizontal = 11.dp, vertical = 6.dp),
                             ) {
                                 Text(
                                     text = stringResource(R.string.perm_open),
@@ -243,11 +257,18 @@ fun AlarmsScreen(
                 }
             } else {
                 items(alarms, key = { it.id }) { alarm ->
+                    val lockUntil = if (snoozedAlarmId == alarm.id && snoozedUntil > System.currentTimeMillis()) {
+                        snoozedUntil
+                    } else {
+                        null
+                    }
                     AlarmCard(
                         alarm = alarm,
+                        snoozedUntil = lockUntil,
                         onToggle = { onToggle(alarm, it) },
                         onEdit = { onEdit(alarm) },
                         onDeleteRequest = { pendingDelete = alarm },
+                        onLockedClick = showLockToast,
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -258,17 +279,17 @@ fun AlarmsScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 14.dp),
+                .padding(end = 18.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.End,
         ) {
             AnimatedVisibility(
                 visible = fabOpen,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
+                enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.72f, stiffness = 420f)) { it / 2 },
+                exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { it / 2 },
             ) {
                 Column(
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SpeedDialAction(
                         icon = Icons.Rounded.CalendarMonth,
@@ -297,7 +318,7 @@ fun AlarmsScreen(
                             onNewAlarm()
                         },
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                 }
             }
 
@@ -307,7 +328,7 @@ fun AlarmsScreen(
                 label = "fabRotation",
             )
             val openScale by animateFloatAsState(
-                targetValue = if (fabOpen) 0.94f else 1f,
+                targetValue = if (fabOpen) 0.92f else 1f,
                 animationSpec = spring(dampingRatio = 0.5f, stiffness = 520f),
                 label = "fabScale",
             )
@@ -320,7 +341,7 @@ fun AlarmsScreen(
                         scaleX = openScale * fabPress
                         scaleY = openScale * fabPress
                     }
-                    .size(64.dp)
+                    .size(58.dp)
                     .clip(shape)
                     .background(
                         if (c.isGlass) {
@@ -330,13 +351,13 @@ fun AlarmsScreen(
                         },
                     )
                     .border(
-                        width = if (c.isGlass) 1.5.dp else 1.dp,
-                        color = if (c.isGlass) Color.White.copy(alpha = 0.45f) else c.accent.copy(alpha = 0.4f),
+                        width = 0.8.dp,
+                        color = if (c.isGlass) c.specular.copy(alpha = 0.5f) else c.accent.copy(alpha = 0.4f),
                         shape = shape,
                     )
                     .clickable(
                         interactionSource = fabInteraction,
-                        indication = LocalIndication.current,
+                        indication = null,
                     ) { fabOpen = !fabOpen },
                 contentAlignment = Alignment.Center,
             ) {
@@ -345,7 +366,7 @@ fun AlarmsScreen(
                     contentDescription = stringResource(R.string.add),
                     tint = c.onAccent,
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(26.dp)
                         .graphicsLayer { rotationZ = rotation },
                 )
             }
@@ -365,10 +386,9 @@ fun AlarmsScreen(
     }
 
     pendingDelete?.let { alarm ->
-        val solid = if (c.isGlass) Color(0xFF12172A) else Color(0xFF1A1A20)
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            containerColor = solid,
+            containerColor = c.dialog,
             titleContentColor = c.textPrimary,
             textContentColor = c.textSecondary,
             shape = RoundedCornerShape(28.dp),
@@ -381,7 +401,7 @@ fun AlarmsScreen(
                         pendingDelete = null
                     },
                 ) {
-                    Text(stringResource(R.string.delete), color = c.danger, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.delete), color = c.danger, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -390,6 +410,13 @@ fun AlarmsScreen(
                 }
             },
         )
+    }
+}
+
+/** Small indirection so this file does not depend on android.widget.Toast directly at call sites. */
+private object ToastHelper {
+    fun short(context: android.content.Context, text: String) {
+        android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -409,24 +436,24 @@ private fun SpeedDialAction(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (c.isGlass) Color(0xFF1A2140).copy(alpha = 0.9f) else Color(0xFF1E1E25))
-            .border(1.dp, c.cardBorder, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(50))
+            .background(c.surfaceHigh)
+            .border(0.8.dp, c.cardBorderStrong, RoundedCornerShape(50))
             .clickable(
                 interactionSource = interaction,
-                indication = LocalIndication.current,
+                indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(start = 7.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(
                 icon = icon,
                 tint = tint,
                 background = tint.copy(alpha = 0.16f),
-                size = 32.dp,
-                iconSize = 17.dp,
-                shape = RoundedCornerShape(11.dp),
+                size = 30.dp,
+                iconSize = 16.dp,
+                shape = RoundedCornerShape(50),
             )
             Spacer(Modifier.width(9.dp))
             Text(
@@ -439,36 +466,101 @@ private fun SpeedDialAction(
 }
 
 @Composable
+private fun SnoozeLockChip(remainingMs: Long) {
+    val c = LocalGlassColors.current
+    val transition = rememberInfiniteTransition(label = "lockPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "lockPulseAlpha",
+    )
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(c.accent.copy(alpha = 0.13f))
+            .border(0.8.dp, c.accent.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Lock,
+            contentDescription = null,
+            tint = c.accent,
+            modifier = Modifier
+                .size(11.dp)
+                .graphicsLayer { alpha = pulse },
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = stringResource(R.string.snooze_locked_chip, countdownShort(remainingMs)),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.4.sp),
+            color = c.accent,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun AlarmCard(
     alarm: Alarm,
+    snoozedUntil: Long?,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDeleteRequest: () -> Unit,
+    onLockedClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalGlassColors.current
     var menuOpen by remember { mutableStateOf(false) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(snoozedUntil) {
+        val until = snoozedUntil ?: return@LaunchedEffect
+        while (true) {
+            now = System.currentTimeMillis()
+            if (now >= until) break
+            delay(500L)
+        }
+    }
+    val locked = snoozedUntil != null && now < snoozedUntil
+    val remaining = if (locked) ((snoozedUntil ?: now) - now).coerceAtLeast(0L) else 0L
     val contentAlpha = if (alarm.enabled) 1f else 0.46f
 
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        padding = PaddingValues(18.dp),
+        padding = PaddingValues(start = 18.dp, end = 16.dp, top = 13.dp, bottom = 15.dp),
         shape = RoundedCornerShape(28.dp),
-        onClick = onEdit,
+        onClick = { if (locked) onLockedClick() else onEdit() },
+        highlight = if (locked) c.accent.copy(alpha = 0.80f) else null,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f).alpha(contentAlpha)) {
                 Text(
                     text = repeatSummary(alarm).uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp, fontSize = 11.sp),
                     color = c.textTertiary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            AnimatedVisibility(
+                visible = locked,
+                enter = fadeIn(tween(200)) + expandHorizontally(tween(220)),
+                exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SnoozeLockChip(remainingMs = remaining)
+                    Spacer(Modifier.width(8.dp))
+                }
+            }
             GlassSwitch(
                 checked = alarm.enabled,
                 onCheckedChange = onToggle,
+                locked = locked,
+                onLockedClick = onLockedClick,
             )
         }
         Spacer(Modifier.height(2.dp))
@@ -476,9 +568,10 @@ private fun AlarmCard(
             Text(
                 text = formatTime(alarm.hour, alarm.minute),
                 style = MaterialTheme.typography.displayMedium.copy(
-                    fontSize = 44.sp,
-                    lineHeight = 48.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 48.sp,
+                    lineHeight = 52.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-1.6).sp,
                 ),
                 color = if (alarm.enabled) c.textPrimary else c.textTertiary,
                 modifier = Modifier.weight(1f),
@@ -487,26 +580,25 @@ private fun AlarmCard(
                 GlassIconButton(
                     icon = Icons.Rounded.MoreVert,
                     contentDescription = stringResource(R.string.edit),
-                    onClick = { menuOpen = true },
-                    size = 40.dp,
-                    iconSize = 20.dp,
+                    onClick = { if (locked) onLockedClick() else menuOpen = true },
+                    size = 38.dp,
+                    iconSize = 19.dp,
                     tint = c.textSecondary,
                     background = Color.Transparent,
                 )
-                if (menuOpen) {
-                    val solidMenu = if (c.isGlass) Color(0xFF141A30) else Color(0xFF1D1D24)
+                if (menuOpen && !locked) {
                     Popup(
                         alignment = Alignment.TopEnd,
-                        offset = IntOffset(0, 44),
+                        offset = IntOffset(0, 42),
                         onDismissRequest = { menuOpen = false },
                         properties = PopupProperties(focusable = true),
                     ) {
                         Column(
                             modifier = Modifier
-                                .width(180.dp)
+                                .width(176.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(solidMenu)
-                                .border(1.dp, c.cardBorderStrong, RoundedCornerShape(20.dp))
+                                .background(c.dialog)
+                                .border(0.8.dp, c.cardBorderStrong, RoundedCornerShape(20.dp))
                                 .padding(6.dp),
                         ) {
                             PopupMenuItem(
@@ -532,6 +624,18 @@ private fun AlarmCard(
                 }
             }
         }
+        AnimatedVisibility(visible = locked) {
+            Row(
+                modifier = Modifier.padding(bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.snooze_locked_until_fmt, clockString(snoozedUntil ?: now)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.accent,
+                )
+            }
+        }
         Row(
             modifier = Modifier.alpha(contentAlpha),
             verticalAlignment = Alignment.CenterVertically,
@@ -554,7 +658,7 @@ private fun AlarmCard(
             }
         }
         if (alarm.missions.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(9.dp))
             Row(
                 modifier = Modifier.alpha(contentAlpha),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -564,10 +668,10 @@ private fun AlarmCard(
                     IconBubble(
                         icon = missionIcon(mission.type),
                         tint = tint,
-                        background = tint.copy(alpha = 0.15f),
-                        size = 30.dp,
-                        iconSize = 15.dp,
-                        shape = RoundedCornerShape(10.dp),
+                        background = tint.copy(alpha = 0.13f),
+                        size = 27.dp,
+                        iconSize = 14.dp,
+                        shape = RoundedCornerShape(9.dp),
                     )
                 }
             }
@@ -587,10 +691,10 @@ private fun PopupMenuItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(text, style = MaterialTheme.typography.titleSmall, color = tint)
     }
@@ -625,7 +729,7 @@ fun QuickAlarmSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (c.isGlass) Color(0xFF0B0E1C) else Color(0xFF121217),
+        containerColor = c.sheet,
         contentColor = c.textPrimary,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {
@@ -639,10 +743,10 @@ fun QuickAlarmSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(50.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(Modifier.width(44.dp))
+                Spacer(Modifier.width(42.dp))
                 Text(
                     text = stringResource(if (showSound) R.string.sound_picker_title else R.string.quick_alarm_title),
                     style = MaterialTheme.typography.titleLarge,
@@ -653,6 +757,8 @@ fun QuickAlarmSheet(
                     icon = Icons.Rounded.Close,
                     contentDescription = stringResource(R.string.close),
                     onClick = { if (showSound) showSound = false else onDismiss() },
+                    size = 38.dp,
+                    iconSize = 18.dp,
                 )
             }
 
@@ -676,7 +782,7 @@ fun QuickAlarmSheet(
                 Text(
                     text = "+$totalLabel",
                     style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = if (minutes > 0) c.textPrimary else c.textTertiary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -744,7 +850,7 @@ fun QuickAlarmSheet(
 
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    padding = PaddingValues(14.dp),
+                    padding = PaddingValues(13.dp),
                     shape = RoundedCornerShape(22.dp),
                 ) {
                     Text(
@@ -756,7 +862,7 @@ fun QuickAlarmSheet(
                 Spacer(Modifier.height(10.dp))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    padding = PaddingValues(14.dp),
+                    padding = PaddingValues(13.dp),
                     shape = RoundedCornerShape(22.dp),
                     onClick = { showSound = true },
                 ) {
@@ -788,7 +894,7 @@ fun QuickAlarmSheet(
                         imageVector = Icons.Rounded.VolumeUp,
                         contentDescription = stringResource(R.string.volume),
                         tint = c.textSecondary,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                     Spacer(Modifier.width(10.dp))
                     Slider(

@@ -16,12 +16,32 @@ class AppPrefs private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val sp = appContext.getSharedPreferences("glass_alarm_prefs", Context.MODE_PRIVATE)
 
+    /**
+     * Monotonic counter of every write through this singleton. The ViewModel uses it to skip
+     * re-parsing JSON on every ON_RESUME when nothing changed.
+     */
+    @Volatile
+    var revision: Long = 0L
+        private set
+
+    private var alarmsCache: List<Alarm>? = null
+    private var soundsCache: List<CustomSound>? = null
+    private var settingsCache: AppSettings? = null
+
+    private fun bump() {
+        revision += 1
+    }
+
     // ---------------------------------------------------------------- Alarms
 
     @Synchronized
     fun loadAlarms(): List<Alarm> {
-        val raw = sp.getString(KEY_ALARMS, null) ?: return emptyList()
-        return try {
+        alarmsCache?.let { return it }
+        val raw = sp.getString(KEY_ALARMS, null) ?: run {
+            alarmsCache = emptyList()
+            return emptyList()
+        }
+        val parsed = try {
             val arr = JSONArray(raw)
             buildList {
                 for (i in 0 until arr.length()) {
@@ -32,6 +52,8 @@ class AppPrefs private constructor(context: Context) {
         } catch (_: Exception) {
             emptyList()
         }
+        alarmsCache = parsed
+        return parsed
     }
 
     @Synchronized
@@ -39,6 +61,8 @@ class AppPrefs private constructor(context: Context) {
         val arr = JSONArray()
         alarms.forEach { arr.put(alarmToJson(it)) }
         sp.edit().putString(KEY_ALARMS, arr.toString()).apply()
+        alarmsCache = alarms.toList()
+        bump()
     }
 
     @Synchronized
@@ -61,8 +85,12 @@ class AppPrefs private constructor(context: Context) {
 
     @Synchronized
     fun loadCustomSounds(): List<CustomSound> {
-        val raw = sp.getString(KEY_CUSTOM_SOUNDS, null) ?: return emptyList()
-        return try {
+        soundsCache?.let { return it }
+        val raw = sp.getString(KEY_CUSTOM_SOUNDS, null) ?: run {
+            soundsCache = emptyList()
+            return emptyList()
+        }
+        val parsed = try {
             val arr = JSONArray(raw)
             buildList {
                 for (i in 0 until arr.length()) {
@@ -88,6 +116,8 @@ class AppPrefs private constructor(context: Context) {
         } catch (_: Exception) {
             emptyList()
         }
+        soundsCache = parsed
+        return parsed
     }
 
     @Synchronized
@@ -103,6 +133,8 @@ class AppPrefs private constructor(context: Context) {
             arr.put(o)
         }
         sp.edit().putString(KEY_CUSTOM_SOUNDS, arr.toString()).apply()
+        soundsCache = sounds.sortedByDescending { it.addedAt }
+        bump()
     }
 
     @Synchronized
@@ -181,6 +213,7 @@ class AppPrefs private constructor(context: Context) {
             )
         }
         sp.edit().putString(KEY_WAKE_RECORDS, arr.toString()).apply()
+        bump()
     }
 
     @Synchronized
@@ -191,6 +224,7 @@ class AppPrefs private constructor(context: Context) {
             .remove(LEGACY_KEY_SLEEP_SESSIONS)
             .remove(LEGACY_KEY_SLEEP_EVENTS)
             .apply()
+        bump()
         runCatching {
             File(appContext.filesDir, "sleep_events").listFiles()?.forEach { it.delete() }
         }
@@ -218,6 +252,7 @@ class AppPrefs private constructor(context: Context) {
             .putLong(KEY_SLEEP_MUSIC_STARTED_AT, startedAt)
             .putLong(KEY_SLEEP_MUSIC_ENDS_AT, endsAt)
             .apply()
+        bump()
     }
 
     @Synchronized
@@ -228,6 +263,7 @@ class AppPrefs private constructor(context: Context) {
             .remove(KEY_SLEEP_MUSIC_STARTED_AT)
             .remove(KEY_SLEEP_MUSIC_ENDS_AT)
             .apply()
+        bump()
     }
 
     // ------------------------------------------------ Ringing state (guard)
@@ -240,6 +276,7 @@ class AppPrefs private constructor(context: Context) {
             .putBoolean(KEY_RINGING_WAKE_CHECK, wakeCheck)
             .putLong(KEY_RINGING_SCHEDULED_AT, scheduledAt)
             .apply()
+        bump()
     }
 
     @Synchronized
@@ -250,6 +287,7 @@ class AppPrefs private constructor(context: Context) {
             .remove(KEY_RINGING_WAKE_CHECK)
             .remove(KEY_RINGING_SCHEDULED_AT)
             .apply()
+        bump()
     }
 
     @Synchronized
@@ -264,10 +302,44 @@ class AppPrefs private constructor(context: Context) {
     @Synchronized
     fun ringingScheduledAt(): Long = sp.getLong(KEY_RINGING_SCHEDULED_AT, 0L)
 
+    // ------------------------------------------------------- Snooze lock
+    // While an alarm is snoozed it must not be switchable off from the app.
+
+    @Synchronized
+    fun setSnoozeLock(alarmId: Long, untilMillis: Long, snoozeCount: Int) {
+        sp.edit()
+            .putLong(KEY_SNOOZE_ALARM_ID, alarmId)
+            .putLong(KEY_SNOOZE_UNTIL, untilMillis)
+            .putInt(KEY_SNOOZE_COUNT, snoozeCount)
+            .apply()
+        bump()
+    }
+
+    @Synchronized
+    fun clearSnoozeLock() {
+        if (sp.getLong(KEY_SNOOZE_ALARM_ID, -1L) <= 0L) return
+        sp.edit()
+            .remove(KEY_SNOOZE_ALARM_ID)
+            .remove(KEY_SNOOZE_UNTIL)
+            .remove(KEY_SNOOZE_COUNT)
+            .apply()
+        bump()
+    }
+
+    @Synchronized
+    fun snoozeLockAlarmId(): Long = sp.getLong(KEY_SNOOZE_ALARM_ID, -1L)
+
+    @Synchronized
+    fun snoozeLockUntil(): Long = sp.getLong(KEY_SNOOZE_UNTIL, 0L)
+
+    @Synchronized
+    fun snoozeLockCount(): Int = sp.getInt(KEY_SNOOZE_COUNT, 0)
+
     // -------------------------------------------------------------- Settings
 
     @Synchronized
     fun loadSettings(): AppSettings {
+        settingsCache?.let { return it }
         val provider = AiProvider.fromKey(sp.getString(KEY_AI_PROVIDER, null))
         val ai = AiConfig(
             provider = provider,
@@ -284,10 +356,11 @@ class AppPrefs private constructor(context: Context) {
             fontChoice = FontChoice.fromKey(sp.getString(KEY_FONT_CHOICE, null)),
             customFontPath = sp.getString(KEY_CUSTOM_FONT_PATH, null)?.takeIf { it.isNotBlank() },
             fontScale = sp.getFloat(KEY_FONT_SCALE, 1f).coerceIn(0.85f, 1.2f),
+            glassDepth = sp.getFloat(KEY_GLASS_DEPTH, 0.5f).coerceIn(0f, 1f),
             onboarded = sp.getBoolean(KEY_ONBOARDED, false),
             backgroundImagePath = sp.getString(KEY_BACKGROUND_IMAGE, null)?.takeIf { it.isNotBlank() },
             ai = ai,
-        )
+        ).also { settingsCache = it }
     }
 
     @Synchronized
@@ -299,6 +372,7 @@ class AppPrefs private constructor(context: Context) {
             .putString(KEY_FONT_CHOICE, settings.fontChoice.key)
             .putString(KEY_CUSTOM_FONT_PATH, settings.customFontPath)
             .putFloat(KEY_FONT_SCALE, settings.fontScale)
+            .putFloat(KEY_GLASS_DEPTH, settings.glassDepth)
             .putBoolean(KEY_ONBOARDED, settings.onboarded)
             .putString(KEY_BACKGROUND_IMAGE, settings.backgroundImagePath)
             .putString(KEY_AI_PROVIDER, settings.ai.provider.key)
@@ -306,6 +380,8 @@ class AppPrefs private constructor(context: Context) {
             .putString(KEY_AI_MODEL, settings.ai.model)
             .putString(KEY_AI_API_KEY, settings.ai.apiKey)
             .apply()
+        settingsCache = settings
+        bump()
     }
 
     @Synchronized
@@ -316,16 +392,22 @@ class AppPrefs private constructor(context: Context) {
             .putString(KEY_AI_MODEL, ai.model)
             .putString(KEY_AI_API_KEY, ai.apiKey)
             .apply()
+        settingsCache = settingsCache?.copy(ai = ai)
+        bump()
     }
 
     @Synchronized
     fun saveLanguage(lang: String) {
         sp.edit().putString(KEY_LANGUAGE, lang).apply()
+        settingsCache = settingsCache?.copy(language = lang)
+        bump()
     }
 
     @Synchronized
     fun setOnboarded() {
         sp.edit().putBoolean(KEY_ONBOARDED, true).apply()
+        settingsCache = settingsCache?.copy(onboarded = true)
+        bump()
     }
 
     // --------------------------------------------------------------- Mapping
@@ -402,12 +484,16 @@ class AppPrefs private constructor(context: Context) {
         private const val KEY_RINGING_SNOOZE_COUNT = "ringing_snooze_count"
         private const val KEY_RINGING_WAKE_CHECK = "ringing_wake_check"
         private const val KEY_RINGING_SCHEDULED_AT = "ringing_scheduled_at"
+        private const val KEY_SNOOZE_ALARM_ID = "snooze_lock_alarm_id"
+        private const val KEY_SNOOZE_UNTIL = "snooze_lock_until"
+        private const val KEY_SNOOZE_COUNT = "snooze_lock_count"
         private const val KEY_STYLE = "settings_style"
         private const val KEY_PALETTE = "settings_palette"
         private const val KEY_LANGUAGE = "settings_language"
         private const val KEY_FONT_CHOICE = "settings_font_choice"
         private const val KEY_CUSTOM_FONT_PATH = "settings_custom_font_path"
         private const val KEY_FONT_SCALE = "settings_font_scale"
+        private const val KEY_GLASS_DEPTH = "settings_glass_depth"
         private const val KEY_ONBOARDED = "settings_onboarded"
         private const val KEY_BACKGROUND_IMAGE = "settings_background_image"
         private const val KEY_AI_PROVIDER = "settings_ai_provider"

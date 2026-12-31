@@ -182,6 +182,18 @@ fun alarmIconEmoji(key: String): String = when (key) {
 
 fun formatTime(hour: Int, minute: Int): String = String.format(Locale.US, "%02d:%02d", hour, minute)
 
+/** Short ticking countdown: "4:37" or "1:04:37". */
+fun countdownShort(ms: Long): String {
+    val totalSeconds = (ms.coerceAtLeast(0L) + 999L) / 1000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return if (minutes >= 60L) {
+        String.format(Locale.US, "%d:%02d:%02d", minutes / 60L, minutes % 60L, seconds)
+    } else {
+        String.format(Locale.US, "%d:%02d", minutes, seconds)
+    }
+}
+
 fun clockString(millis: Long): String =
     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
 

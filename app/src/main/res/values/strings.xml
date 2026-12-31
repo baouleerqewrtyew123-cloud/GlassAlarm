@@ -580,4 +580,14 @@
     <string name="emergency_apology_template">master, please forgive me... i am a silly little catboy and i failed to get up by myself again, meow... **guiltily lowering my ears and tucking my tail between my paws**... i promised to obey you and not let you down, but i pressed my favourite button again, uwu... **slowly crawling on my knees to your feet and rubbing my cheek against your slipper**... i am so ashamed, :3... **holding out my collar to you and bowing my head obediently**... please punish me properly and forgive me, i will not be such a naughty kitten anymore, owo... i will do whatever you command and sit at your feet until morning just to hear you call me a good boy again, meow-meow... **lying on my back and showing my soft belly in complete submission**... forgive me, master, i am your silly little catboy forever, ^w^</string>
     <string name="nav_music">Music</string>
     <string name="emergency_apology_typos_fmt">Typos: %1$d of %2$d</string>
+
+    <!-- 2.4.0 -->
+    <string name="style_frosted">Frosted Glass</string>
+    <string name="style_frosted_desc">Milky frosted panels over a soft light backdrop with airy depth and delicate accents.</string>
+    <string name="settings_glass_depth">Glass depth</string>
+    <string name="settings_glass_depth_desc">%1$d%%</string>
+    <string name="snooze_locked_chip">Snoozed · %1$s</string>
+    <string name="snooze_locked_until_fmt">Rings again at %1$s</string>
+    <string name="snooze_lock_toast">Snoozed alarm is locked until it rings again</string>
+
 </resources>

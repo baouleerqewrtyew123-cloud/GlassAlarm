@@ -387,13 +387,13 @@ private fun HabitMissionCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF3A2F16))
+                        .background(c.accent.copy(alpha = 0.15f))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = badge,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color(0xFFFFC857),
+                        color = c.accent,
                     )
                 }
                 Spacer(Modifier.width(8.dp))

@@ -53,14 +53,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var sleepMusicEndsAt by mutableStateOf(prefs.sleepMusicEndsAt())
         private set
+    var snoozeLockAlarmId by mutableStateOf(prefs.snoozeLockAlarmId())
+        private set
+    var snoozeLockUntil by mutableStateOf(prefs.snoozeLockUntil())
+        private set
 
+    private var lastRevision: Long = prefs.revision
+
+    /**
+     * Re-reads persisted state only when something actually changed in [AppPrefs].
+     * This keeps ON_RESUME cheap instead of re-parsing every JSON blob on each resume.
+     */
     fun refresh() {
+        if (prefs.revision == lastRevision) {
+            refreshSleepMusic()
+            return
+        }
+        lastRevision = prefs.revision
         alarms = sortAlarms(prefs.loadAlarms())
         settings = prefs.loadSettings()
         records = prefs.loadWakeRecords()
         customSounds = prefs.loadCustomSounds()
+        snoozeLockAlarmId = prefs.snoozeLockAlarmId()
+        snoozeLockUntil = prefs.snoozeLockUntil()
         refreshSleepMusic()
     }
+
+    /** True while [alarmId] is snoozed and therefore must not be switched off. */
+    fun isSnoozeLocked(alarmId: Long): Boolean =
+        prefs.snoozeLockAlarmId() == alarmId && System.currentTimeMillis() < prefs.snoozeLockUntil()
 
     fun refreshSleepMusic() {
         sleepMusicPlaying = prefs.sleepMusicPlaying()
@@ -83,12 +104,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setStyle(style: StyleMode, fromWelcome: Boolean = false) {
-        val palette = when {
-            fromWelcome && style == StyleMode.DEFAULT -> PaletteId.CRIMSON
-            fromWelcome && style == StyleMode.LIQUID_GLASS -> PaletteId.GLASS_DARK
-            !fromWelcome && style == StyleMode.LIQUID_GLASS && settings.palette == PaletteId.CRIMSON -> PaletteId.GLASS_DARK
-            !fromWelcome && style == StyleMode.DEFAULT && settings.palette == PaletteId.GLASS_DARK -> PaletteId.CRIMSON
-            else -> settings.palette
+        val current = settings.palette
+        val palette = when (style) {
+            StyleMode.FROSTED_GLASS ->
+                if (current == PaletteId.GLASS_DARK || current == PaletteId.CRIMSON) PaletteId.BLUE else current
+            StyleMode.LIQUID_GLASS ->
+                if (current == PaletteId.CRIMSON) PaletteId.GLASS_DARK else current
+            StyleMode.DEFAULT ->
+                if (current == PaletteId.GLASS_DARK) PaletteId.CRIMSON else current
         }
         updateSettings(settings.copy(style = style, palette = palette))
     }
@@ -327,7 +350,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- Alarms
 
-    fun saveAlarm(alarm: Alarm) {
+    /** Returns false when the alarm is snoozed and therefore locked against edits. */
+    fun saveAlarm(alarm: Alarm): Boolean {
+        if (isSnoozeLocked(alarm.id)) return false
         val previousBackground = prefs.getAlarm(alarm.id)?.backgroundImagePath
         prefs.upsertAlarm(alarm)
         if (alarm.enabled) {
@@ -342,13 +367,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { File(previousBackground).delete() }
         }
         alarms = sortAlarms(prefs.loadAlarms())
+        return true
     }
 
-    fun setAlarmEnabled(alarm: Alarm, enabled: Boolean) {
-        saveAlarm(alarm.copy(enabled = enabled))
+    /** Returns false (and changes nothing) while the alarm is snoozed and locked. */
+    fun setAlarmEnabled(alarm: Alarm, enabled: Boolean): Boolean {
+        if (isSnoozeLocked(alarm.id)) return false
+        return saveAlarm(alarm.copy(enabled = enabled))
     }
 
-    fun deleteAlarm(id: Long) {
+    /** Returns false (and changes nothing) while the alarm is snoozed and locked. */
+    fun deleteAlarm(id: Long): Boolean {
+        if (isSnoozeLocked(id)) return false
         val previousBackground = prefs.getAlarm(id)?.backgroundImagePath
         AlarmScheduler.cancelAlarm(getApplication(), id)
         prefs.deleteAlarm(id)
@@ -356,6 +386,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { File(previousBackground).delete() }
         }
         alarms = sortAlarms(prefs.loadAlarms())
+        return true
     }
 
     /** Quick alarm: no missions, rings at now + minutes. */

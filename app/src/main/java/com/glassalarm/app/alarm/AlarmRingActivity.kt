@@ -158,6 +158,7 @@ class AlarmRingActivity : AppCompatActivity() {
 
     private fun handleDismiss(alarm: Alarm, emergencySkip: Boolean = false) {
         AlarmRingService.stop(this)
+        AppPrefs.get(this).clearSnoozeLock()
         val finishedAt = System.currentTimeMillis()
         if (!wakeCheck) {
             AppPrefs.get(this).addWakeRecord(
@@ -181,12 +182,14 @@ class AlarmRingActivity : AppCompatActivity() {
 
     private fun handleSnooze(alarm: Alarm) {
         AlarmRingService.stop(this)
-        AlarmScheduler.scheduleSnooze(
+        val triggerAt = AlarmScheduler.scheduleSnooze(
             context = applicationContext,
             alarm = alarm,
             snoozeCount = snoozeCount + 1,
             minutes = alarm.snoozeMinutes,
         )
+        // Lock the alarm until the snooze rings again: the in-app switch stays blocked.
+        AppPrefs.get(this).setSnoozeLock(alarm.id, triggerAt, snoozeCount + 1)
         runCatching { stopLockTask() }
         finishAndRemoveTask()
     }

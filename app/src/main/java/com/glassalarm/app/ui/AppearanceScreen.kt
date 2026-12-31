@@ -4,6 +4,12 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,6 +73,7 @@ fun AppearanceScreen(
     onPaletteSelected: (PaletteId) -> Unit,
     onFontChoice: (FontChoice) -> Unit,
     onFontScale: (Float) -> Unit,
+    onGlassDepth: (Float) -> Unit,
     onImportFont: (Uri) -> Boolean,
     onResetFont: () -> Unit,
     onImportAppBackground: (Uri) -> Boolean,
@@ -75,6 +82,7 @@ fun AppearanceScreen(
     val c = LocalGlassColors.current
     val context = LocalContext.current
     var localScale by remember(settings.fontScale) { mutableFloatStateOf(settings.fontScale) }
+    var localDepth by remember(settings.glassDepth) { mutableFloatStateOf(settings.glassDepth) }
     val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             val ok = runCatching { onImportAppBackground(uri) }.getOrDefault(false)
@@ -116,6 +124,7 @@ fun AppearanceScreen(
             options = listOf(
                 StyleMode.DEFAULT to stringResource(R.string.style_default),
                 StyleMode.LIQUID_GLASS to stringResource(R.string.style_glass),
+                StyleMode.FROSTED_GLASS to stringResource(R.string.style_frosted),
             ),
             selected = settings.style,
             onSelect = onStyleSelected,
@@ -124,12 +133,60 @@ fun AppearanceScreen(
         Spacer(Modifier.height(4.dp))
         Text(
             text = stringResource(
-                if (settings.style == StyleMode.LIQUID_GLASS) R.string.style_glass_desc else R.string.style_default_desc,
+                when (settings.style) {
+                    StyleMode.DEFAULT -> R.string.style_default_desc
+                    StyleMode.LIQUID_GLASS -> R.string.style_glass_desc
+                    StyleMode.FROSTED_GLASS -> R.string.style_frosted_desc
+                },
             ),
             style = MaterialTheme.typography.bodySmall,
             color = c.textSecondary,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
         )
+        AnimatedVisibility(
+            visible = settings.style != StyleMode.DEFAULT,
+            enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(180)),
+        ) {
+            Column {
+                SectionLabel(text = stringResource(R.string.settings_glass_depth))
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    padding = PaddingValues(16.dp),
+                    shape = RoundedCornerShape(26.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.settings_glass_depth),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = c.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.settings_glass_depth_desc,
+                                (localDepth * 100).roundToInt(),
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = c.accent,
+                        )
+                    }
+                    Slider(
+                        value = localDepth,
+                        onValueChange = { localDepth = it },
+                        onValueChangeFinished = { onGlassDepth(localDepth) },
+                        valueRange = 0f..1f,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = c.accent,
+                            activeTrackColor = c.accent,
+                            inactiveTrackColor = c.cardBorderStrong,
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+        }
         Spacer(Modifier.height(8.dp))
 
         SectionLabel(text = stringResource(R.string.settings_background))
@@ -198,6 +255,7 @@ fun AppearanceScreen(
                             PaletteCell(
                                 palette = palette,
                                 selected = settings.palette == palette,
+                                style = settings.style,
                                 onClick = { onPaletteSelected(palette) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -357,11 +415,12 @@ fun AppearanceScreen(
 private fun PaletteCell(
     palette: PaletteId,
     selected: Boolean,
+    style: StyleMode,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalGlassColors.current
-    val (first, second) = palettePreview(palette)
+    val (first, second) = palettePreview(palette, style)
     val shape = RoundedCornerShape(17.dp)
     Row(
         modifier = modifier

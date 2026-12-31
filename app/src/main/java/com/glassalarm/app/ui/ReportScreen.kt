@@ -178,7 +178,7 @@ fun ReportScreen(
     }
 
     if (confirmClear) {
-        val solid = if (c.isGlass) Color(0xFF12172A) else Color(0xFF1A1A20)
+        val solid = c.dialog
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             containerColor = solid,

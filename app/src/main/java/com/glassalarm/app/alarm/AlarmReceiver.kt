@@ -15,13 +15,19 @@ class AlarmReceiver : BroadcastReceiver() {
         val alarm = prefs.getAlarm(alarmId) ?: return
         // A wake-up check must ring even when the original one-time alarm was switched off.
         val wakeCheck = intent.getBooleanExtra(AlarmScheduler.EXTRA_WAKE_CHECK, false)
-        if (!alarm.enabled && !wakeCheck) return
+        // A snoozed alarm is always due: the lock guarantees it cannot be silently disabled.
+        val snoozeDue = prefs.snoozeLockAlarmId() == alarmId &&
+            System.currentTimeMillis() < prefs.snoozeLockUntil() + 5 * 60_000L
+        if (!alarm.enabled && !wakeCheck && !snoozeDue) return
 
         val snoozeCount = intent.getIntExtra(AlarmScheduler.EXTRA_SNOOZE_COUNT, 0)
         val scheduledAt = intent.getLongExtra(
             AlarmScheduler.EXTRA_SCHEDULED_AT,
             System.currentTimeMillis(),
         )
+
+        // The snoozed alarm is ringing again: its lock is released until the user snoozes it again.
+        if (prefs.snoozeLockAlarmId() == alarmId) prefs.clearSnoozeLock()
 
         // Activate the accessibility guard / overlay immediately, even before the activity opens.
         runCatching {
