@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%202.4.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 2.4.0"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%202.4.1-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 2.4.1"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.1.21-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.1.21">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-2.4.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 2.4.0">
+  <img src="https://img.shields.io/badge/VERSION-2.4.1-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 2.4.1">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="License GPL-3.0-or-later">
 </p>
 
@@ -35,7 +35,7 @@
 
 ## 📥 Download
 
-Ready APK: [**Releases → `GlassAlarm-2.4.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (version 2.4.0, versionCode 8, ~40 MB, Android 8.0+). Allow installation from unknown sources and install.
+Ready APK: [**Releases → `GlassAlarm-2.4.1.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (version 2.4.1, versionCode 9, ~40 MB, Android 8.0+). Allow installation from unknown sources and install.
 
 > The release APK is signed with the project key from GitHub Secrets (v2 signature); the debug APK is attached next to it together with `SHA256SUMS.txt`.
 
@@ -77,7 +77,7 @@ The guard is opt-in: enable **Options → Permissions → Alarm guard (Accessibi
 
 | Mission | What you configure | What happens at wake-up |
 | --- | --- | --- |
-| **Find items at home (AI)** | Household items from the preset list or your own; AI provider, model and key | Take a photo; your AI checks that every chosen item is visible |
+| **Find items at home (AI)** | Household items from the preset list or your own; AI provider, model and key | Take a photo for each chosen item in order; if several items are in the same frame, AI accepts them all at once |
 | **Find the color tiles** | Grid 4×4 / 5×5 / 6×6; 3 / 5 / 7 target tiles | Tap every tile matching the target color; a wrong tile resets progress |
 | **Type the text** | 1–3 phrases; short or long texts | Type each phrase exactly, one after another |
 | **Math** | 1 / 3 / 5 problems; Easy / Normal / Hard | Solve the equations; difficulty changes the ranges and operations |
@@ -101,7 +101,7 @@ Open **Options → AI connection** and choose a provider:
 
 | Provider | Default base URL | Default model |
 | --- | --- | --- |
-| OpenAI-compatible | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| OpenAI-compatible | `https://api.openai.com/v1` | `openai/gpt-4o-mini` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.0-flash` |
 
@@ -113,6 +113,7 @@ Paste your key, adjust the base URL or model if needed, tap **Test connection**,
 - **Alarm background** — a separate picture per alarm, shown only while that alarm rings.
 - **Three styles** — Default (deep dark cards, crimson accent), Liquid Glass (translucent dark glass, luminous orbs, hairline specular rims) and Frosted Glass (milky light panels, airy depth), all with adjustable glass depth, palettes, fonts and backgrounds.
 - **Snooze lock** — after snoozing, the alarm switch, editor and delete action stay locked until the alarm rings again, so a snooze cannot be cancelled by unlocking the phone and opening the app.
+- **Item hunt checks** — with several chosen items the AI checks them one by one by default (check 1 — first item, check 2 — second item); if several items are in the same photo, all of them count at once.
 - **Ten palettes** — Glass Dark, Crimson, Blue, Violet, Emerald, Orange, Solar, Teal, Rose, Minimal.
 - **Fonts** — System, Serif, Mono or your own `.ttf` / `.otf` imported from the device.
 - **Text size** — 85–120 % slider.

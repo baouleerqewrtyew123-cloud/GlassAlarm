@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.glassalarm.app.R
 import com.glassalarm.app.ai.AiClient
 import com.glassalarm.app.ai.AiVerdict
@@ -110,27 +111,61 @@ fun AiHuntMission(
 ) {
     val c = LocalGlassColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val items = mission.aiItems
     val promptNames = remember(items) { items.map { AiItems.promptName(it) } }
-    val promptToLocal = items.associate { AiItems.promptName(it).lowercase() to aiItemLabelText(context, it) }
     val permission = rememberCameraPermission()
 
+    // The hunt is a queue of per-item checks: check #1 for the first chosen item, check #2 for
+    // the second one, and so on. If one photo shows several items, they are all accepted at once.
+    var remaining by remember(items) { mutableStateOf(items.indices.toList()) }
+    var foundIndices by remember(items) { mutableStateOf(emptySet<Int>()) }
+    var completed by remember(items) { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var captureSignal by remember { mutableIntStateOf(0) }
     var pendingPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var verdict by remember { mutableStateOf<AiVerdict?>(null) }
+    var targetFound by remember { mutableStateOf<Boolean?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    val targetIndex = remaining.firstOrNull()
+    val targetPrompt = targetIndex?.let { promptNames.getOrNull(it) }
+    val targetLabel = targetIndex?.let { aiItemLabelText(context, items[it]) }.orEmpty()
 
     LaunchedEffect(pendingPhoto) {
         val photo = pendingPhoto ?: return@LaunchedEffect
+        val focus = targetPrompt
+        val checkList = remaining.mapNotNull { promptNames.getOrNull(it) }
+        if (focus == null || checkList.isEmpty()) {
+            pendingPhoto = null
+            checking = false
+            return@LaunchedEffect
+        }
         val base64 = withContext(Dispatchers.Default) { bitmapToJpegBase64(photo) }
-        val result = runCatching { AiClient.checkPhoto(aiConfig, promptNames, base64) }
+        val result = runCatching { AiClient.checkPhoto(aiConfig, checkList, base64, required = focus) }
         checking = false
         result.onSuccess { value ->
             verdict = value
             error = null
-            if (value.passed) onPassed()
+            val foundLower = value.found.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            fun matches(prompt: String?): Boolean {
+                val p = prompt?.trim()?.lowercase().orEmpty()
+                if (p.isEmpty()) return false
+                return foundLower.any { f -> f == p || f.contains(p) || p.contains(f) }
+            }
+            val focusVisible = value.passed || matches(focus)
+            targetFound = focusVisible
+            if (focusVisible && !completed) {
+                // Everything else that is also visible in this photo is accepted together with it.
+                val newlyFound = remaining.filter { idx ->
+                    idx == targetIndex || matches(promptNames.getOrNull(idx))
+                }.toSet()
+                foundIndices = foundIndices + newlyFound
+                remaining = remaining.filterNot { it in newlyFound }
+                if (remaining.isEmpty()) {
+                    completed = true
+                    onPassed()
+                }
+            }
         }.onFailure { failure ->
             error = context.getString(
                 R.string.hunt_error,
@@ -147,27 +182,44 @@ fun AiHuntMission(
         )
         Spacer(Modifier.height(12.dp))
 
-        // selected item chips; colors reflect the latest AI verdict
+        // selected item chips; colour reflects progress and the latest AI verdict
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items.forEach { item ->
-                val prompt = AiItems.promptName(item)
+            items.forEachIndexed { index, item ->
+                val isFound = foundIndices.contains(index)
+                val isTarget = index == targetIndex && !isFound
+                val missedNow = isTarget && verdict != null && targetFound == false
                 val state = when {
-                    verdict?.missing?.any { it.equals(prompt, ignoreCase = true) } == true -> c.danger
-                    verdict?.found?.any { it.equals(prompt, ignoreCase = true) } == true -> c.success
+                    isFound -> c.success
+                    missedNow -> c.danger
+                    isTarget -> c.accent
                     else -> c.textSecondary
                 }
-                Box(
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(c.surface)
-                        .border(1.dp, state.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .background(if (isTarget) c.accent.copy(alpha = 0.10f) else c.surface)
+                        .border(
+                            width = if (isTarget) 1.dp else 0.8.dp,
+                            color = state.copy(alpha = if (isTarget) 0.85f else 0.35f),
+                            shape = RoundedCornerShape(50),
+                        )
                         .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (isFound) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = c.success,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                    }
                     Text(
                         text = aiItemLabelText(context, item),
                         style = MaterialTheme.typography.labelMedium,
@@ -203,10 +255,10 @@ fun AiHuntMission(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(230.dp)
+                    .height(236.dp)
                     .clip(RoundedCornerShape(26.dp))
                     .background(Color.Black)
-                    .border(1.dp, c.cardBorderStrong, RoundedCornerShape(26.dp)),
+                    .border(0.8.dp, c.cardBorderStrong, RoundedCornerShape(26.dp)),
             ) {
                 CameraCaptureView(
                     modifier = Modifier.fillMaxSize(),
@@ -235,18 +287,44 @@ fun AiHuntMission(
                         color = Color(0xFFFFD166),
                     )
                 }
-                items.firstOrNull()?.let { first ->
-                    Text(
-                        text = stringResource(R.string.hunt_first_item, aiItemLabelText(context, first)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White,
+                if (!completed) {
+                    Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(12.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.58f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
+                            .padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (items.size > 1) {
+                            Text(
+                                text = stringResource(
+                                    R.string.hunt_step_fmt,
+                                    (foundIndices.size + 1).coerceAtMost(items.size),
+                                    items.size,
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.4.sp,
+                                ),
+                                color = Color(0xFFFFD166),
+                                modifier = Modifier
+                                    .padding(bottom = 5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.Black.copy(alpha = 0.58f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        if (targetLabel.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.hunt_first_item, targetLabel),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.Black.copy(alpha = 0.58f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                 }
                 if (checking) {
                     Box(
@@ -273,15 +351,17 @@ fun AiHuntMission(
         PrimaryButton(
             text = if (checking) stringResource(R.string.hunt_checking) else stringResource(R.string.hunt_check),
             onClick = {
-                if (!checking && permission.granted && aiConfig.isConfigured) {
+                if (!checking && !completed && permission.granted && aiConfig.isConfigured) {
                     error = null
                     verdict = null
+                    targetFound = null
                     checking = true
                     captureSignal += 1
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !checking && permission.granted && aiConfig.isConfigured,
+            enabled = !checking && !completed && items.isNotEmpty() &&
+                permission.granted && aiConfig.isConfigured,
             icon = if (checking) null else Icons.Rounded.AutoAwesome,
         )
 
@@ -299,7 +379,7 @@ fun AiHuntMission(
         }
 
         val v = verdict
-        if (v != null && !v.passed) {
+        if (v != null && !completed) {
             Spacer(Modifier.height(10.dp))
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -307,17 +387,23 @@ fun AiHuntMission(
                 shape = RoundedCornerShape(20.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.hunt_items_fmt, v.found.size, items.size),
+                    text = stringResource(R.string.hunt_items_fmt, foundIndices.size, items.size),
                     style = MaterialTheme.typography.titleSmall,
                     color = c.textPrimary,
                 )
-                val missing = v.missing.map { promptToLocal[it.lowercase()] ?: it }
-                if (missing.isNotEmpty()) {
+                if (targetFound == false && targetLabel.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.hunt_missing_fmt, missing.joinToString(", ")),
+                        text = stringResource(R.string.hunt_missing_fmt, targetLabel),
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.danger,
+                    )
+                } else if (remaining.isNotEmpty() && targetLabel.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.hunt_next_fmt, targetLabel),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.accent,
                     )
                 }
                 if (v.message.isNotBlank()) {

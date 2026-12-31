@@ -129,13 +129,15 @@ jobs:
             --notes-file - <<EOF
           ## GlassAlarm ${GITHUB_REF_NAME}
 
-          Free, local-first alarm clock for Android with wake-up missions, sleep tracking and two visual styles: **Default** and **Liquid Glass**.
+          Free, local-first alarm clock for Android with wake-up missions, sleep tracking and three visual styles: **Default**, **Liquid Glass** and **Frosted Glass**.
 
           ### Highlights
           - Alarms with up to 5 sequential missions: AI household item hunt, color tiles, text typing, math, barcode/QR re-scan, strong shake.
           - AI item hunt uses your own key: OpenAI-compatible endpoint, OpenRouter or Gemini. The key stays on the device.
           - Barcode/QR mission: scan a code while editing an alarm, then scan the same code again to turn it off.
           - Shake mission: shake the phone hard until the ring fills.
+          - Snooze lock: a snoozed alarm cannot be switched off in the app until it rings again.
+          - AI item hunt checks chosen items one by one, and accepts several items found in one photo at once.
           - Wake-up check, snooze, gentle volume wake-up, quick alarm and habit alarm.
           - Sleep mode with movement tracking and local reports.
           - Russian and English localization, selectable on the welcome screen.

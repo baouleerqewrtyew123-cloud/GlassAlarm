@@ -148,11 +148,12 @@
     <string name="badge_best">BEST</string>
     <string name="badge_ai">AI</string>
     <string name="mission_ai_config_title">Поиск предметов дома</string>
-    <string name="mission_ai_config_desc">Выберите предметы, которые ИИ должен увидеть на фото. Можно добавить свои.</string>
+    <string name="mission_ai_config_desc">Выберите предметы, которые ИИ должен увидеть. Если предметов несколько, проверки идут по очереди; если несколько попали в один кадр, они засчитываются сразу. Можно добавить свои.</string>
     <string name="mission_items_pick">Предметы дома</string>
     <string name="mission_items_custom_hint">Свой предмет, например красная кружка</string>
     <string name="mission_items_add">Добавить</string>
     <string name="mission_items_selected">Выбрано · %1$d</string>
+    <string name="mission_ai_multi_hint">По умолчанию проверки идут по очереди: 1-й предмет, 2-й… Но если несколько предметов в одном кадре, ИИ засчитает их все сразу.</string>
     <string name="mission_ai_not_configured">ИИ ещё не настроен. Укажите провайдера, модель и API-ключ.</string>
     <string name="mission_ai_configure">Настроить ИИ</string>
     <string name="mission_ai_ready_fmt">ИИ готов · %1$s · %2$s</string>
@@ -246,7 +247,7 @@
 
     <!-- Mission runners -->
     <string name="hunt_title">Найдите эти предметы</string>
-    <string name="hunt_desc">Наведите камеру на предметы и дайте ИИ проверить фото.</string>
+    <string name="hunt_desc">Наведите камеру на выделенный предмет. Если в кадре сразу несколько предметов, ИИ засчитает их все вместе.</string>
     <string name="hunt_check">Проверить с ИИ</string>
     <string name="hunt_checking">ИИ смотрит…</string>
     <string name="hunt_found">Всё найдено!</string>
@@ -257,6 +258,8 @@
     <string name="hunt_open_settings">Открыть настройки приложения</string>
     <string name="hunt_ai_needed">ИИ не настроен. Откройте «Опции → Подключение ИИ», добавьте ключ и повторите попытку.</string>
     <string name="hunt_first_item">Покажите: %1$s</string>
+    <string name="hunt_step_fmt">Проверка %1$d из %2$d</string>
+    <string name="hunt_next_fmt">Дальше: %1$s</string>
     <string name="color_title">Найдите подходящие плитки</string>
     <string name="color_desc">Нажимайте на плитки, совпадающие с целевым цветом.</string>
     <string name="color_target">Целевой цвет</string>

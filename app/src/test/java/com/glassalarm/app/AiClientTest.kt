@@ -134,4 +134,42 @@ class AiClientTest {
         assertTrue(prompt.contains("cup or mug"))
         assertTrue(prompt.contains("passed=false"))
     }
+
+    @Test
+    fun buildPromptWithFocusRequiresOnlyTheFocusItem() {
+        val prompt = AiClient.buildPrompt(listOf("leg", "chandelier"), required = "leg")
+        assertTrue(prompt.contains("\"leg\""))
+        assertTrue(prompt.contains("\"chandelier\""))
+        assertTrue(prompt.contains("must be visible for THIS photo to pass: \"leg\""))
+        assertTrue(prompt.contains("passed=false"))
+    }
+
+    @Test
+    fun parseVerdictWithFocusPassesWhenFocusIsFoundEvenIfOthersAreMissing() {
+        val verdict = AiClient.parseVerdict(
+            "{\"passed\":true,\"found\":[\"leg\"],\"missing\":[\"chandelier\"],\"message\":\"leg only\"}",
+            listOf("leg", "chandelier"),
+            required = "leg",
+        )
+        assertTrue(verdict.passed)
+    }
+
+    @Test
+    fun parseVerdictWithFocusFailsWhenFocusIsMissing() {
+        val verdict = AiClient.parseVerdict(
+            "{\"passed\":true,\"found\":[\"chandelier\"],\"missing\":[\"leg\"],\"message\":\"no leg\"}",
+            listOf("leg", "chandelier"),
+            required = "leg",
+        )
+        assertFalse(verdict.passed)
+        assertEquals(listOf("leg"), verdict.missing)
+    }
+
+    @Test
+    fun defaultOpenAiModelUsesRouterStyleId() {
+        assertEquals(
+            "openai/gpt-4o-mini",
+            com.glassalarm.app.data.AiDefaults.model(AiProvider.OPENAI),
+        )
+    }
 }

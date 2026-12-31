@@ -72,7 +72,7 @@ object AiDefaults {
     }
 
     fun model(provider: AiProvider): String = when (provider) {
-        AiProvider.OPENAI -> "gpt-4o-mini"
+        AiProvider.OPENAI -> "openai/gpt-4o-mini"
         AiProvider.OPENROUTER -> "openai/gpt-4o-mini"
         AiProvider.GEMINI -> "gemini-2.0-flash"
     }

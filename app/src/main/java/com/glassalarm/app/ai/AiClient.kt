@@ -22,16 +22,29 @@ class AiException(message: String) : Exception(message)
 
 object AiClient {
 
-    fun buildPrompt(items: List<String>): String {
+    /**
+     * Builds the vision prompt. When [required] is set, only that item has to be visible for the
+     * photo to pass; any other listed items that happen to be in the same frame are reported in
+     * "found" and count as completed too. Without [required] every listed item is required.
+     */
+    fun buildPrompt(items: List<String>, required: String? = null): String {
         val list = items.joinToString(", ") { "\"$it\"" }
+        val focus = required?.trim()?.takeIf { it.isNotEmpty() }
+        val focusRule = if (focus != null) {
+            "The item that must be visible for THIS photo to pass: \"$focus\". " +
+                "If other listed items are also clearly visible in the same photo, include them in \"found\" too — they count as found as well. " +
+                "Set passed=true only when \"$focus\" is clearly visible; otherwise passed=false and put \"$focus\" in \"missing\". "
+        } else {
+            "Use passed=false when any listed item is missing. "
+        }
         return "You are verifying a wake-up mission photo for an alarm clock app. " +
-            "Look carefully at the image and decide whether EVERY listed household item is clearly visible. " +
-            "Required items: [$list]. " +
+            "Look carefully at the image and decide which of the listed household items are clearly visible. " +
+            "Listed items: [$list]. " +
+            focusRule +
             "Be strict: do not mark an item as found if you cannot identify it visually. " +
             "Extra objects are fine. If the image is blurry, too dark, or unrelated, passed must be false. " +
             "Reply with ONLY valid JSON, no markdown and no extra text, in this exact shape: " +
-            "{\"passed\":true,\"found\":[\"item\"],\"missing\":[],\"message\":\"short reason\"}. " +
-            "Use passed=false when any required item is missing."
+            "{\"passed\":true,\"found\":[\"item\"],\"missing\":[],\"message\":\"short reason\"}."
     }
 
     fun endpoint(config: AiConfig): String {
@@ -149,7 +162,8 @@ object AiClient {
         }.trim()
     }
 
-    fun parseVerdict(text: String, requiredItems: List<String>): AiVerdict {
+    fun parseVerdict(text: String, requiredItems: List<String>, required: String? = null): AiVerdict {
+        val focusLower = required?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         var cleaned = text.trim()
         cleaned = cleaned.removePrefix("```json").removePrefix("```JSON").removePrefix("```")
         if (cleaned.endsWith("```")) cleaned = cleaned.removeSuffix("```")
@@ -159,18 +173,30 @@ object AiClient {
         if (start >= 0 && end > start) {
             runCatching {
                 val obj = JSONObject(cleaned.substring(start, end + 1))
-                val passed = obj.optBoolean("passed", false)
+                val passedFlag = obj.optBoolean("passed", false)
                 val found = stringList(obj.optJSONArray("found"))
                 val missingRaw = stringList(obj.optJSONArray("missing"))
+                val foundLower = found.map { it.lowercase() }.toSet()
                 val missing = if (missingRaw.isNotEmpty()) {
                     missingRaw
                 } else {
-                    val foundLower = found.map { it.lowercase() }.toSet()
                     requiredItems.filterNot { it.lowercase() in foundLower }
+                }
+                val passed = if (focusLower != null) {
+                    // Focused check: only the current item is required. Other listed items that
+                    // are missing must not fail a photo where the current item is clearly visible.
+                    // Matching is tolerant to small naming differences like "cup" vs "cup or mug".
+                    val focusFound = foundLower.any { f ->
+                        f.isNotBlank() && (f == focusLower || f.contains(focusLower) || focusLower.contains(f))
+                    }
+                    val focusMissing = missingRaw.any { it.lowercase() == focusLower } && !focusFound
+                    (passedFlag || focusFound) && !focusMissing
+                } else {
+                    passedFlag && missing.isEmpty()
                 }
                 val message = obj.optString("message", "").trim()
                 return AiVerdict(
-                    passed = passed && missing.isEmpty(),
+                    passed = passed,
                     found = found,
                     missing = missing,
                     message = message,
@@ -186,7 +212,13 @@ object AiClient {
         return AiVerdict(
             passed = passed,
             found = emptyList(),
-            missing = if (passed) emptyList() else requiredItems,
+            missing = if (passed) {
+                emptyList()
+            } else if (focusLower != null) {
+                listOf(required ?: focusLower)
+            } else {
+                requiredItems
+            },
             message = cleaned.take(240),
         )
     }
@@ -205,14 +237,15 @@ object AiClient {
         config: AiConfig,
         items: List<String>,
         imageBase64: String,
+        required: String? = null,
     ): AiVerdict = withContext(Dispatchers.IO) {
         validate(config)
-        val prompt = buildPrompt(items)
+        val prompt = buildPrompt(items, required)
         val responseText: String
         if (config.provider == AiProvider.GEMINI) {
             val body = buildGeminiImageRequest(prompt, imageBase64)
             responseText = postJson(endpoint(config), emptyMap(), body)
-            parseVerdict(parseGeminiContent(responseText), items)
+            parseVerdict(parseGeminiContent(responseText), items, required)
         } else {
             val body = buildOpenAiImageRequest(config.model.trim(), prompt, imageBase64)
             val headers = mutableMapOf("Authorization" to "Bearer ${config.apiKey.trim()}")
@@ -221,7 +254,7 @@ object AiClient {
                 headers["X-Title"] = "GlassAlarm"
             }
             responseText = postJson(endpoint(config), headers, body)
-            parseVerdict(parseOpenAiContent(responseText), items)
+            parseVerdict(parseOpenAiContent(responseText), items, required)
         }
     }
 

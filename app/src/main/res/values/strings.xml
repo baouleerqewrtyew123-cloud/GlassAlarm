@@ -148,11 +148,12 @@
     <string name="badge_best">BEST</string>
     <string name="badge_ai">AI</string>
     <string name="mission_ai_config_title">Find items at home</string>
-    <string name="mission_ai_config_desc">Choose the household items the AI must see in your photo. You can add your own.</string>
+    <string name="mission_ai_config_desc">Choose the household items the AI must see. With several items the checks go one by one; if several items are in one photo, all of them count at once. You can add your own.</string>
     <string name="mission_items_pick">Household items</string>
     <string name="mission_items_custom_hint">Your item, e.g. red mug</string>
     <string name="mission_items_add">Add</string>
     <string name="mission_items_selected">Selected · %1$d</string>
+    <string name="mission_ai_multi_hint">Default order: one check per item (1st item, 2nd item…). If several items are in the same frame, AI accepts them all in one shot.</string>
     <string name="mission_ai_not_configured">AI is not configured yet. Add a provider, model and API key.</string>
     <string name="mission_ai_configure">Configure AI</string>
     <string name="mission_ai_ready_fmt">AI ready · %1$s · %2$s</string>
@@ -246,7 +247,7 @@
 
     <!-- Mission runners -->
     <string name="hunt_title">Find these items</string>
-    <string name="hunt_desc">Point the camera at the items and let AI check your photo.</string>
+    <string name="hunt_desc">Point the camera at the highlighted item. If several items are in the frame at once, AI counts all of them together.</string>
     <string name="hunt_check">Check with AI</string>
     <string name="hunt_checking">AI is looking…</string>
     <string name="hunt_found">Everything found!</string>
@@ -257,6 +258,8 @@
     <string name="hunt_open_settings">Open app settings</string>
     <string name="hunt_ai_needed">AI is not configured. Open Settings → AI connection and add your key, then try again.</string>
     <string name="hunt_first_item">Show: %1$s</string>
+    <string name="hunt_step_fmt">Check %1$d of %2$d</string>
+    <string name="hunt_next_fmt">Next: %1$s</string>
     <string name="color_title">Find the matching tiles</string>
     <string name="color_desc">Tap every tile that matches the target color.</string>
     <string name="color_target">Target color</string>

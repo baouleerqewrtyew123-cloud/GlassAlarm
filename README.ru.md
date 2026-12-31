@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/СКАЧАТЬ-APK%202.4.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 2.4.0"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest"><img src="https://img.shields.io/badge/СКАЧАТЬ-APK%202.4.1-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 2.4.1"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/actions/workflows/build.yml/badge.svg" alt="Сборка APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.1.21-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.1.21">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-2.4.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 2.4.0">
+  <img src="https://img.shields.io/badge/VERSION-2.4.1-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 2.4.1">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="Лицензия GPL-3.0-or-later">
 </p>
 
@@ -35,7 +35,7 @@
 
 ## 📥 Скачать
 
-Готовый APK: [**Releases → `GlassAlarm-2.4.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (версия 2.4.0, versionCode 8, ~40 МБ, Android 8.0+). Разрешите установку из неизвестных источников и откройте файл.
+Готовый APK: [**Releases → `GlassAlarm-2.4.1.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassAlarm/releases/latest) (версия 2.4.1, versionCode 9, ~40 МБ, Android 8.0+). Разрешите установку из неизвестных источников и откройте файл.
 
 > Релизный APK подписан ключом проекта из GitHub Secrets (v2-подпись); рядом лежат debug APK и `SHA256SUMS.txt`.
 
@@ -77,7 +77,7 @@
 
 | Миссия | Что настраивается | Что нужно сделать при звонке |
 | --- | --- | --- |
-| **Поиск предметов дома (ИИ)** | Предметы из списка или свои; провайдер, модель и ключ | Сделать фото; ИИ проверит, что все выбранные предметы видны |
+| **Поиск предметов дома (ИИ)** | Предметы из списка или свои; провайдер, модель и ключ | Сделать фото для каждого выбранного предмета по очереди; если несколько предметов в одном кадре, ИИ засчитает их все сразу |
 | **Найдите цветные плитки** | Сетка 4×4 / 5×5 / 6×6; 3 / 5 / 7 целевых плиток | Нажать все плитки целевого цвета; ошибка сбрасывает прогресс |
 | **Набор текста** | 1–3 фразы; короткие или длинные | Набрать каждую фразу точно, одну за другой |
 | **Математика** | 1 / 3 / 5 примеров; Легко / Обычно / Сложно | Решить уравнения; сложность меняет диапазоны и операции |
@@ -101,7 +101,7 @@
 
 | Провайдер | Базовый URL по умолчанию | Модель по умолчанию |
 | --- | --- | --- |
-| OpenAI-совместимый | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| OpenAI-совместимый | `https://api.openai.com/v1` | `openai/gpt-4o-mini` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.0-flash` |
 
@@ -113,6 +113,7 @@
 - **Фон будильника** — отдельная картинка для каждого будильника, показывается только во время его звонка.
 - **Три стиля** — «По умолчанию» (глубокие тёмные карточки, малиновый акцент), Liquid Glass (тёмное полупрозрачное стекло, светящиеся сферы, тонкие блики) и Frosted Glass (молочные светлые панели, воздушная глубина); у всех — регулируемая плотность стекла, палитры, шрифты и фоны.
 - **Замок откладывания** — после «Отложить» тумблер будильника, редактор и удаление заблокированы до следующего звонка: отложенный будильник нельзя выключить, разблокировав телефон и открыв приложение.
+- **Проверки поиска предметов** — если выбрано несколько предметов, ИИ проверяет их по очереди (проверка 1 — первый предмет, проверка 2 — второй); если несколько предметов попали в один кадр, они засчитываются все сразу.
 - **Десять палитр** — Glass Dark, Crimson, Blue, Violet, Emerald, Orange, Solar, Teal, Rose, Minimal.
 - **Шрифты** — системный, с засечками, моно или свой `.ttf` / `.otf` с устройства.
 - **Размер текста** — ползунок 85–120 %.

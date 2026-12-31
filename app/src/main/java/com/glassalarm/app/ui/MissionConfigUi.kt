@@ -535,6 +535,14 @@ private fun AiMissionConfig(
         style = MaterialTheme.typography.labelMedium,
         color = c.textTertiary,
     )
+    if (selected.size > 1) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.mission_ai_multi_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = c.textTertiary,
+        )
+    }
     Spacer(Modifier.height(14.dp))
 
     if (aiConfig.isConfigured) {
