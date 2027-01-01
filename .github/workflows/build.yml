@@ -132,6 +132,7 @@ jobs:
           Free, local-first alarm clock for Android with wake-up missions, sleep tracking and three visual styles: **Default**, **Liquid Glass** and **Frosted Glass**.
 
           ### Highlights
+          - **Lighter APK**: R8 code shrinking, resource shrinking and compressed native libraries (about 38 MB → 10 MB).
           - Alarms with up to 5 sequential missions: AI household item hunt, color tiles, text typing, math, barcode/QR re-scan, strong shake.
           - AI item hunt uses your own key: OpenAI-compatible endpoint, OpenRouter or Gemini. The key stays on the device.
           - Barcode/QR mission: scan a code while editing an alarm, then scan the same code again to turn it off.
