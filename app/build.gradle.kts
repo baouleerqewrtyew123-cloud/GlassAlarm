@@ -15,8 +15,8 @@ android {
         applicationId = "com.glassalarm.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.4.1"
+        versionCode = 10
+        versionName = "2.4.2"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -39,9 +39,9 @@ android {
             isMinifyEnabled = false
         }
         release {
-            // No R8: keeps the CI-built APK predictable without an emulator run.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 code shrinking + resource shrinking: the release APK is much lighter, like GlassTavern.
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -66,6 +66,10 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // Сжимаем нативные библиотеки внутри APK — файл для скачивания заметно меньше.
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 
